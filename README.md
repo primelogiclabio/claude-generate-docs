@@ -44,7 +44,7 @@ Markdown. The files share one name:
   same file, or the same artifact link), use **Export values**: it saves a
   small values file. They press **Import values** and choose, drop or
   paste it, and their fields fill in and are remembered in their browser,
-  with an Undo. **Copy values** gives a plain `Label: value` list to paste
+  with an Undo. **Copy values** gives plain `name=value` pairs to paste
   into a ticket or chat, and Import accepts that too.
 
   To share the result itself, **Save as PDF** gives your values and chosen
