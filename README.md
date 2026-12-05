@@ -14,7 +14,21 @@ Markdown. The files share one name:
   that open with a tinted banner and parts in the accent colour, and
   a section menu that highlights the section you're reading: a left pane on
   wide screens, a drop-down from a top bar on narrow ones. Sections with
-  several parts get nested links to each part.
+  several parts get nested links to each part. In a long doc the parts
+  fold away outside the section you're reading, and a chevron beside each
+  section that has parts shows that it does and opens them without moving
+  the page.
+
+  Tables light up the row and column under the pointer, with their
+  header cells in the accent colour, so you can follow one option down a
+  comparison; click or tap a cell to pin it.
+
+  Diagrams are **interactive** unless you ask for a static one. Hover or
+  click a part to light up what it talks to and read what it does, click
+  its connections to move around, and play a walkthrough ("Cache miss",
+  "A node fails") one hop at a time, with a moving dash showing which way
+  each step goes. They follow the theme and accent, scroll sideways on a
+  phone, and print as the drawing plus a list of the parts and steps.
 
   Guides can have **fill-in fields** for values only you know, such as a
   version, port or host name. You type each value once, in the step that
@@ -26,27 +40,34 @@ Markdown. The files share one name:
   unless you turn that off, and Reset clears them. Passwords and keys are
   never fields.
 
-  To share what you filled in, a guide has three buttons: **Save as PDF**
-  (your values and chosen commands, ready to print or attach), **Download
-  filled copy** (a new HTML file with your values built in, for a
-  colleague to open and keep editing) and **Copy values** (a plain
-  `Label: value` list to paste into a ticket or chat).
+  To pass your values to someone with their own copy of the guide (the
+  same file, or the same artifact link), use **Export values**: it saves a
+  small values file. They press **Import values** and choose, drop or
+  paste it, and their fields fill in and are remembered in their browser,
+  with an Undo. **Copy values** gives a plain `Label: value` list to paste
+  into a ticket or chat, and Import accepts that too.
+
+  To share the result itself, **Save as PDF** gives your values and chosen
+  commands ready to print or attach, and **Download filled copy** makes a
+  new HTML file with your values built in.
 - **`topic.md`**: the same content in plain Markdown, for git, a wiki or a
   chat paste.
 - **`topic.pdf`**: a print of the HTML, without the menu and buttons, for
   attaching or printing. Made with headless Edge or Chrome.
 - **Claude artifact**: the same HTML published as a private claude.ai page,
   so you can share a link instead of a file (share it from the artifact's
-  page on claude.ai). Theme, menu, fields and copy buttons all work there;
-  Save as PDF is hidden, because artifacts can't print, and Download filled
-  copy asks you to confirm the save. Needs the claude.ai artifacts connector
-  in the session.
+  page on claude.ai). Theme, menu, diagrams, fields, import and copy
+  buttons all work there; Save as PDF is hidden, because artifacts can't
+  print, and Export values and Download filled copy ask you to confirm the
+  save. Each viewer's values stay in their own browser, so export and
+  import is how two people viewing one link share them. Needs the claude.ai
+  artifacts connector in the session.
 
 The skill tells Claude to:
 
 - gather and check the real facts first, for example by reading a tool's
   LICENSE file before calling it free;
-- use real tables, CSS-grid diagrams and "what happens when…" walkthroughs;
+- use real tables, interactive diagrams and "what happens when…" walkthroughs;
 - always end with a **References** section, including official links and any
   known lookalike domains;
 - open the result in a browser before handing it over.
@@ -159,5 +180,6 @@ generate-docs/
 ├── .claude-plugin/plugin.json   lets this folder install as a plugin
 ├── SKILL.md                     the skill: frontmatter + instructions
 ├── guide-fields.md              starting code for fill-in fields, read only when a doc has them
+├── diagrams.md                  starting code for interactive diagrams, read only when a doc has one
 └── README.md                    this file
 ```

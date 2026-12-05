@@ -22,7 +22,7 @@ Before writing anything, settle which formats to produce:
 
 ## Why these shapes
 
-The HTML version is the one people actually read: it's visual, it follows the reader's system light/dark setting (with a toggle to override it, and a choice of accent colour), and it has a jump-to-section menu so a 10-section doc doesn't turn into endless scrolling. The Markdown version exists because not every place a doc ends up (a git repo, a work wiki, a Slack paste) wants to run arbitrary HTML — Markdown travels better there. The PDF is for places that want a fixed, printable file (an email attachment, a ticket, a printout); it loses the interactivity, so it's an extra, not a replacement. The artifact is for sharing a link instead of a file: colleagues open it in claude.ai with the theme, nav and fields still working. HTML + Markdown is the default because together they cover reading and reuse.
+The HTML version is the one people actually read: it's visual, its diagrams answer back when clicked, it follows the reader's system light/dark setting (with a toggle to override it, and a choice of accent colour), and it has a jump-to-section menu so a 10-section doc doesn't turn into endless scrolling. The Markdown version exists because not every place a doc ends up (a git repo, a work wiki, a Slack paste) wants to run arbitrary HTML — Markdown travels better there. The PDF is for places that want a fixed, printable file (an email attachment, a ticket, a printout); it loses the interactivity, so it's an extra, not a replacement. The artifact is for sharing a link instead of a file: colleagues open it in claude.ai with the theme, nav and fields still working. HTML + Markdown is the default because together they cover reading and reuse.
 
 ## Before writing: gather the real content first
 
@@ -35,9 +35,9 @@ Build the HTML whenever HTML, PDF or Claude artifact was chosen (the PDF is prin
 1. **Header** — title, one-line description, maybe a short stats row if there are a few headline numbers worth surfacing immediately.
 2. **Why this / the problem** — a short plain-language framing before diving into mechanics. If there's a real-world analogy that helps (e.g. "think of the broker as the front desk for a building with many tenant companies"), use it.
 3. **Core explainer section(s)** — the main content: what the thing is, how it works, comparisons. Prefer:
-   - **Real `<table>` markup** for comparisons, not prose trying to do a table's job.
-   - **CSS-grid or flexbox diagrams** for architecture/flow — boxes and arrows built from styled `<div>`s, themed with the same CSS variables as the rest of the page, rather than an external image. Inline SVG is also fine. Avoid pasting in a screenshot or an image that won't theme or scale.
-   - **Scenario walkthroughs** ("what happens when X fails," "one request step by step") when tracing a concrete path through the system clarifies it better than describing it abstractly.
+   - **Real `<table>` markup** for comparisons, not prose trying to do a table's job, with the row and column highlight from **Tables** below.
+   - **Interactive diagrams** for architecture and flow, by default. You list the parts, the labeled links between them and any walkthroughs; the page draws the picture and lets the reader hover or click a part to light up what it talks to and read what it does, and step through a scenario hop by hop. Read [diagrams.md](diagrams.md) for the markup, CSS and JS before drawing one. Draw a static inline SVG only if the user asks for one; never paste in a screenshot or an image that won't theme or scale.
+   - **Scenario walkthroughs** ("what happens when X fails," "one request step by step") when tracing a concrete path through the system clarifies it better than describing it abstractly. When the path runs through a diagram, make it one of the diagram's walkthroughs, and keep the prose for the why.
 4. **Decision framework / verdict**, if the doc is a comparison — be concrete about when each option actually wins, not just a feature list. A reader should be able to find themselves in it ("if you have fewer than N servers, do A; past that, B").
 5. **Open questions / limits** — say plainly what isn't decided or what the doc doesn't cover. Don't paper over gaps.
 6. **References** — this section is always included, not optional. Link to the primary sources actually used while researching (official docs, license files, RFCs, vendor pages), plus anything the reader would need to download or install to act on the doc. Group them if there are several categories (e.g. "official docs," "libraries mentioned," "alternatives considered"). If a tool has lookalike/scam/reseller domains that show up in search results, name the real official one explicitly and call out the lookalikes by domain so the reader doesn't land on the wrong site. Every factual claim or comparison point in the doc should trace back to something in this list — don't cite a source in the body and then leave it out of References, and don't put a link in References that nothing in the doc actually relied on.
@@ -161,6 +161,74 @@ main h2 + h3{margin-top:20px} /* a part right under its banner */
 
 Titles inside cards, panels or grid cells are labels, not parts of the page outline: give them their own quieter style (`.card h3{color:var(--fg); border:0; padding:0; margin:0 0 6px}`), so a grid of cards doesn't look like a run of parts. Keep the banner off the `<h1>` title and the header.
 
+### Tables
+
+**Every table lights up where the reader is pointing**, so a long row or a tall column in a comparison is easy to follow. Hovering a cell tints its row and its column, the cell itself a little stronger, and the row's and column's header cells turn the accent colour: the reader sees at a glance which option and which criterion the cell belongs to. Hovering a column header lights the whole column (follow one option down), and a row header the whole row. Clicking or tapping a cell pins that highlight, with an outline, so it stays while the reader scrolls or reads on a touch screen; clicking it again, or anywhere outside the table, lets it go. This holds for every table in the doc, two-column ones included.
+
+Mark tables up so the headers are real: column headers as `<th scope="col">` in a `<thead>`, and the first cell of each row as `<th scope="row">`. In a comparison, put the options in columns and the criteria in rows, so "follow one option down" is a column. A divider row that spans the whole table (`<td colspan="4">`) is fine: it lights with its row, never with a column.
+
+```css
+/* screen only: the tint is an inset shadow over the cell's own background, so striped rows keep their stripes and no background rule can hide it */
+@media screen{
+  main table .hl-row, main table .hl-col{--hl:color-mix(in srgb, var(--accent) 9%, transparent); box-shadow:inset 0 0 0 100vmax var(--hl)}
+  main table .hl-cross{--hl:color-mix(in srgb, var(--accent) 20%, transparent)}
+  [data-theme="dark"] main table .hl-row, [data-theme="dark"] main table .hl-col{--hl:color-mix(in srgb, var(--accent) 14%, transparent)}
+  [data-theme="dark"] main table .hl-cross{--hl:color-mix(in srgb, var(--accent) 28%, transparent)}
+  main table th.hl-row, main table th.hl-col{color:var(--accent)}
+  main table.hl-pinned .hl-cross{outline:2px solid var(--accent); outline-offset:-2px}
+}
+```
+
+```js
+// row and column highlight: hover a cell, or click/tap it to pin, to light its row and column
+document.querySelectorAll('main table:not(.values-table)').forEach(function (table) {
+  var grid = [], pos = new Map(), cols = 0, pinned = null, touch = false;
+  // where each cell sits, so colspan and rowspan cells land in the right columns
+  Array.prototype.forEach.call(table.rows, function (tr, r) {
+    grid[r] = grid[r] || [];
+    var c = 0;
+    Array.prototype.forEach.call(tr.cells, function (cell) {
+      while (grid[r][c]) c++;
+      pos.set(cell, { row: r, col: c });
+      for (var i = 0; i < cell.rowSpan; i++) for (var j = 0; j < cell.colSpan; j++) (grid[r + i] = grid[r + i] || [])[c + j] = cell;
+      c += cell.colSpan;
+    });
+    cols = Math.max(cols, c);
+  });
+  function clear() {
+    table.querySelectorAll('.hl-row, .hl-col, .hl-cross').forEach(function (c) { c.classList.remove('hl-row', 'hl-col', 'hl-cross'); });
+  }
+  function light(cell) {
+    clear();
+    if (!cell) return;
+    var p = pos.get(cell), inHead = !!cell.closest('thead'), rowHead = cell.tagName === 'TH' && !inHead;
+    if (!inHead) (grid[p.row] || []).forEach(function (c) { c.classList.add('hl-row'); });
+    if (!rowHead && cell.colSpan < cols) grid.forEach(function (row) { var c = row[p.col]; if (c && c.colSpan < cols) c.classList.add('hl-col'); });
+    cell.classList.add('hl-cross');
+  }
+  clear(); // a guide's filled copy may have been saved with a table lit
+  table.classList.remove('hl-pinned');
+  table.addEventListener('pointerdown', function (e) { touch = e.pointerType === 'touch'; });
+  table.addEventListener('pointerover', function (e) {
+    var cell = e.target.closest('td, th');
+    if (!pinned && e.pointerType !== 'touch' && pos.has(cell)) light(cell);
+  });
+  table.addEventListener('pointerleave', function () { if (!pinned) clear(); });
+  table.addEventListener('click', function (e) {
+    var cell = e.target.closest('td, th');
+    if (!pos.has(cell) || e.target.closest('a, button, input, select, textarea, summary') || String(getSelection())) return; // links work, and selecting text doesn't pin
+    pinned = pinned === cell ? null : cell;
+    table.classList.toggle('hl-pinned', !!pinned);
+    light(pinned || (touch ? null : cell)); // unpinned with a mouse: back to plain hover
+  });
+  document.addEventListener('click', function (e) {
+    if (pinned && !table.contains(e.target)) { pinned = null; table.classList.remove('hl-pinned'); clear(); }
+  });
+});
+```
+
+Put it in the same `<script data-doc>` as the nav code, or one of its own near the end of `<body>`, before a guide's fields script (which stays last). It only adds and removes classes, so it leaves the page's markup as it was.
+
 ### Jump-to-section menu
 
 Every doc gets a navigation menu linking to each major section. This is what "context menu" or "nav menu" requests are almost always asking for, as distinct from a literal right-click menu — check with the user once if a request is ambiguous, but default to this reading.
@@ -177,7 +245,7 @@ Sections often have parts (`<h3>`s). Decide section by section whether those par
 - **List the parts** when a section has two or more that a reader could want to jump to on their own: separate components, interfaces, options, steps, scenarios, sub-analyses. Long, multi-part sections are where readers get lost, so these benefit most.
 - **Keep it one link** when the section has a single `<h3>`, or its `<h3>`s are labels rather than destinations: card or panel titles in a side-by-side grid, or a few short groups under one heading (like vendor groups in References).
 - **Two levels at most.** Never put `<h4>`s in the nav. A section that seems to need a third level is usually two sections.
-- **Long nav, collapse the parts.** If the nav would have more than about 25 links in total, add the `collapse-subs` class to the `<nav>`: each section's parts then show only while the reader is in that section. Under about 25, show them all.
+- **Long nav, collapse the parts.** If the nav would have more than about 25 links in total, add the `collapse-subs` class to the `<nav>`: each section's parts then show only while the reader is in that section. Each section that has parts gets a chevron beside its link (pointing right while its parts are hidden, down while they show), so the reader can see which sections have parts and open or close them without leaving their place on the page. A section they open stays open until they close it; the section they're in opens by itself. Under about 25, show them all.
 - Every listed `<h3>` needs an `id`. While one of its parts is active, the section's link stays marked in a quieter style, so the reader still sees which section they're in.
 - The Markdown file needs nothing extra: the parts are already its `###` headings.
 
@@ -212,7 +280,16 @@ A starting point that meets all of this (adapt the colors to the page's own vari
 .sidenav ol ol{margin:0 0 4px}
 .sidenav ol ol a{padding:3px 12px 3px 26px; font-size:.84rem}
 .sidenav li.in-path > a:not([aria-current="true"]){color:var(--fg); font-weight:650}
-.sidenav.collapse-subs li:not(.in-path) > ol{display:none}
+/* collapse-subs: parts show while the reader is in the section (in-path) or after they open it (open); shut closes the current one */
+.sidenav.collapse-subs li:not(.in-path):not(.open) > ol, .sidenav.collapse-subs li.shut > ol{display:none}
+.sidenav li.has-parts{display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:start}
+.sidenav li.has-parts > ol{grid-column:1 / -1}
+.sub-toggle{display:grid; place-items:center; width:32px; height:32px; margin:0 4px 0 0; padding:0; border:0; border-radius:6px; background:none; color:var(--muted); cursor:pointer}
+.sub-toggle:hover{background:var(--accent-soft); color:var(--fg)}
+.sub-toggle:focus-visible{outline:2px solid var(--accent); outline-offset:1px}
+.sub-toggle::before{content:""; width:6px; height:6px; margin-left:-3px; border-right:2px solid currentColor; border-bottom:2px solid currentColor; transform:rotate(-45deg); transition:transform .15s} /* a chevron pointing right */
+.sub-toggle[aria-expanded="true"]::before{margin:-3px 0 0; transform:rotate(45deg)} /* pointing down */
+@media (prefers-reduced-motion:reduce){ .sub-toggle::before{transition:none} }
 /* narrow: sticky top bar + drop-down */
 .sidenav{position:sticky; top:0; z-index:20; margin:-32px -16px 24px; padding:8px 16px; background:var(--bg); border-bottom:1px solid var(--line)}
 .sidenav-title{display:none}
@@ -226,6 +303,7 @@ main [id]{scroll-margin-top:64px}
   .content{min-width:0; margin:0} /* no auto margins: they size the column to its widest table and the page scrolls sideways */
   .sidenav{top:32px; align-self:start; max-height:calc(100vh - 64px); overflow-y:auto; margin:0; padding:0; background:none; border:0}
   .sidenav-btn{display:none}
+  .sub-toggle{width:24px; height:24px; margin-top:3px}
   .sidenav-title{display:block; margin:0 0 8px 14px; font-size:.75rem; letter-spacing:.08em; text-transform:uppercase; color:var(--muted)}
   .sidenav > ol{display:block; position:static; max-height:none; overflow:visible; padding:0; background:none; border:0; border-left:1px solid var(--line); border-radius:0; box-shadow:none}
   .sidenav a{margin-left:-1px}
@@ -247,12 +325,41 @@ document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && na
 var links = Array.prototype.slice.call(nav.querySelectorAll('a'));
 var ids = links.map(function (a) { return a.getAttribute('href').slice(1); });
 var targets = ids.map(function (id) { return document.getElementById(id); });
+
+// collapse-subs: a chevron beside each section that has parts shows or hides them, without scrolling the page
+var partLists = Array.prototype.filter.call(nav.querySelectorAll('li'), function (li) { return li.querySelector(':scope > ol'); });
+function partsShown(li) { return !li.classList.contains('shut') && (li.classList.contains('in-path') || li.classList.contains('open')); }
+function syncToggles() {
+  partLists.forEach(function (li) { var b = li.querySelector(':scope > .sub-toggle'); if (b) b.setAttribute('aria-expanded', String(partsShown(li))); });
+}
+if (nav.classList.contains('collapse-subs')) partLists.forEach(function (li, n) {
+  var ol = li.querySelector(':scope > ol'), name = li.querySelector(':scope > a').textContent.trim();
+  var b = li.querySelector(':scope > .sub-toggle'); // a guide's filled copy already has them
+  if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'sub-toggle'; li.insertBefore(b, ol); }
+  li.classList.add('has-parts');
+  ol.id = ol.id || 'sidenav-parts-' + n;
+  b.setAttribute('aria-controls', ol.id);
+  b.setAttribute('aria-label', name + ': ' + ol.children.length + ' parts');
+  b.addEventListener('click', function () {
+    var show = !partsShown(li);
+    li.classList.toggle('open', show);                                  // opened by the reader: stays open
+    li.classList.toggle('shut', !show && li.classList.contains('in-path')); // closed while in it: stays shut until they leave
+    syncToggles();
+    // wide pane: bring the opened parts into the pane's view (the page itself doesn't move)
+    if (show && nav.scrollHeight > nav.clientHeight && ol.offsetTop + ol.offsetHeight > nav.scrollTop + nav.clientHeight) {
+      nav.scrollTop = Math.min(li.offsetTop, ol.offsetTop + ol.offsetHeight - nav.clientHeight);
+    }
+  });
+});
+
 function setActive(i) {
   var a = links[i];
   links.forEach(function (l) { l.setAttribute('aria-current', String(l === a)); });
   nav.querySelectorAll('.in-path').forEach(function (li) { li.classList.remove('in-path'); });
   // mark the active link's <li> and its section's <li> (with collapse-subs, this opens that section's parts)
   for (var li = a.parentElement; li; li = li.parentElement.closest('li')) li.classList.add('in-path');
+  nav.querySelectorAll('.shut:not(.in-path)').forEach(function (s) { s.classList.remove('shut'); }); // a section closed by the reader opens by itself next time
+  syncToggles();
   // keep the active link in view when the pane itself scrolls (wide layout only)
   if (nav.scrollHeight > nav.clientHeight && (a.offsetTop < nav.scrollTop || a.offsetTop + a.offsetHeight > nav.scrollTop + nav.clientHeight)) {
     nav.scrollTop = a.offsetTop - nav.clientHeight / 2;
@@ -309,7 +416,8 @@ A short background section before Prerequisites is fine when the reader needs co
 - **Format checks** where a value has a known shape (a version like 1.2.3, a port, a ticket key like OPS-123): a `pattern` plus a one-line hint, shown next to the field when the entry doesn't match.
 - **Choice fields** when commands differ by platform or option (OS, shell, package manager): a `<select>` placed before the first step it affects, preset to the likeliest option for this reader, with each variant block marked `data-when`. A difference one sentence can cover doesn't need a choice field.
 - **Output blocks** when the reader has to hand details to someone or something else (a ticket note, a config file, a message to ops): one block that assembles the values into paste-ready text, with its own Copy button.
-- **Sharing the result.** The values bar also has **Save as PDF** (prints the guide with the reader's values and chosen variants filled in), **Download filled copy** (a new `.html` file with the values built in, for sending to a colleague) and **Copy values** (a plain-text `Label: value` list for a ticket or chat). Every doc with fields gets all three.
+- **Sharing the values.** Values live in each reader's own browser, so the values bar carries them between people: **Export values** saves a small values file, and **Import values** loads one (chosen, dropped or pasted) into the reader's own copy of the doc, where it's remembered like values they typed, with an Undo. **Copy values** gives a plain-text `Label: value` list for a ticket or chat, which Import also accepts.
+- **Sharing the result.** **Save as PDF** prints the guide with the reader's values and chosen variants filled in, and **Download filled copy** makes a new `.html` file with the values built in. Every doc with fields gets all five buttons.
 - **Remembering is the reader's choice.** Values are saved in the browser for that doc by default. A "Remember my values on this device" checkbox turns that off (and deletes what was saved), and a Reset button clears everything.
 - **Never make a field for a secret.** Passwords, tokens, API keys and private keys must not be typed into the page, saved, or copied by it. Have the command read an environment variable the reader sets in their own shell (`$env:PGPASSWORD`, `"$PGPASSWORD"`), or leave a plain placeholder they replace after pasting, and say which.
 - **No field for a value the author already knows.** Just write it.
@@ -320,16 +428,17 @@ Before calling it done:
 - Open the file in a real browser (the built-in browser pane, or Claude in Chrome) — don't just eyeball the source.
 - Check both light and dark mode actually render correctly. With nothing saved, the page should match the system setting (emulate it with the pane's `colorScheme` option if available); the toggle should cycle System → Light → Dark, and a Light/Dark choice should survive a reload while System should not leave a saved key.
 - Click each accent swatch in light and in dark mode: links, the nav mark and every accent tint change with it, and the pressed swatch is ringed. A pick should survive a reload, and picking the default again should leave no saved key. Print preview should use the light value of the picked accent.
+- Hover across each table: the row and column light, the cell a little stronger, and their header cells turn the accent colour; a column header lights its column, a row header its row, a full-width divider row never lights as a column. Click a cell to pin it (outlined), click it again or outside the table to let go, and check a link in a cell still just opens. Print preview shows no tint.
 - Skim the page: every section opens with its banner, parts stand out in the accent colour with a rule under them, and card titles don't look like parts. Check this in light, dark and print preview.
-- Check the nav at a wide width (the left pane is visible without clicking anything and stays put while the page scrolls) and at a narrow width (it becomes the top bar, the "Sections" button opens and closes the list, and a jumped-to heading isn't hidden under the bar). In both, links work and the current-section highlight updates on scroll; clicking a short section's link or the last one marks that link, not the next one. If the nav lists parts, scroll through a multi-part section: the part highlight follows, the section link stays marked, and with `collapse-subs` only that section's parts are open.
-- If the doc has fill-in fields: type a value and watch every use of it update; press Copy on a block with a value missing and with a malformed one (it should jump to the field, not copy); switch each choice field and check the right blocks show; reload with remembering on (values stay) and off (they're gone); press Reset. Then fill some values and check the share buttons: Copy values gives the `Label: value` list; Download filled copy saves a file that opens with those values and only one set of Copy buttons per block; print preview (Save as PDF) shows the values, only the chosen variants and the values table, with no inputs, nav or buttons.
+- Check the nav at a wide width (the left pane is visible without clicking anything and stays put while the page scrolls) and at a narrow width (it becomes the top bar, the "Sections" button opens and closes the list, and a jumped-to heading isn't hidden under the bar). In both, links work and the current-section highlight updates on scroll; clicking a short section's link or the last one marks that link, not the next one. If the nav lists parts, scroll through a multi-part section: the part highlight follows, the section link stays marked, and with `collapse-subs` only that section's parts are open. With `collapse-subs`, every section with parts shows a chevron (and none without): pressing it on another section opens its parts without the page moving, the section stays open as you scroll elsewhere, pressing it again closes it, and closing the section you're in hides its parts until you leave and come back. Try it in the narrow drop-down too: the list stays open.
+- If the doc has fill-in fields: type a value and watch every use of it update; press Copy on a block with a value missing and with a malformed one (it should jump to the field, not copy); switch each choice field and check the right blocks show; reload with remembering on (values stay) and off (they're gone); press Reset. Then fill some values and check the share buttons: Copy values gives the `Label: value` list; Export values saves a values file; Download filled copy saves a file that opens with those values and only one set of Copy buttons per block; print preview (Save as PDF) shows the values, only the chosen variants and the values table, with no inputs, nav or buttons. Then Reset and import: the exported file fills every field and choice back in, pasting the Copy values list does the same, Undo import puts back what was there, a reload keeps the imported values (with remembering on), and pasting junk says nothing was imported.
+- If the doc has a diagram, run the checks in [diagrams.md](diagrams.md): hover, click and keyboard on the parts, every walkthrough end to end, both themes, a narrow width and print preview.
 - Check the browser console for errors.
-- If the page has a CSS-grid diagram, check it at a narrow width too — grids that assume desktop width should degrade to a stacked layout rather than breaking.
 - Confirm there are no external network calls (no CDN `<script src>`, no remote fonts/images) — everything must be inline.
 
 ## Markdown version
 
-Only when Markdown was chosen. Mirror the HTML's content and heading structure in plain Markdown: same sections, same tables (as Markdown tables), same scenario walkthroughs, same references list. Drop anything that's purely visual/interactive (the theme toggle, the accent swatches, the nav menu, CSS-grid diagrams) — render a diagram as a simple ASCII/text sketch or just describe the flow in prose instead. The goal is that someone reading only the `.md` file gets the same information, just without the visual polish.
+Only when Markdown was chosen. Mirror the HTML's content and heading structure in plain Markdown: same sections, same tables (as Markdown tables), same scenario walkthroughs, same references list. Drop anything that's purely visual/interactive (the theme toggle, the accent swatches, the nav menu, the values bar) — render a diagram as a small ASCII sketch followed by its parts as a list and each walkthrough as a numbered list (see [diagrams.md](diagrams.md)). The goal is that someone reading only the `.md` file gets the same information, just without the visual polish.
 
 For a doc with fill-in fields, put a **Values used in this guide** table right after Prerequisites (or at the top of a non-guide doc): the placeholder (`<valkey-version>`), what it is, an example, its format, and which steps use it. Commands and output blocks keep the `<name>` placeholders. Steps that depend on a choice field show every variant, each labeled (*Windows (PowerShell)*, *Linux or macOS (bash)*).
 
@@ -352,7 +461,7 @@ Only when PDF was chosen. Print it from the finished, verified HTML so the two n
 }
 ```
 
-A doc with fill-in fields also needs the print rules and print-only values table from [guide-fields.md](guide-fields.md). The PDF this step makes is printed blank (a fresh browser profile has no saved values), so its tokens show `<name>` placeholders and every choice variant appears under its label — the same content as the Markdown file. A reader who wants a PDF with their own values uses the guide's **Save as PDF** button.
+A doc with fill-in fields also needs the print rules and print-only values table from [guide-fields.md](guide-fields.md), and a doc with a diagram the print rules in [diagrams.md](diagrams.md) (they print the drawing, then the parts and walkthrough steps as lists). The PDF this step makes is printed blank (a fresh browser profile has no saved values), so its tokens show `<name>` placeholders and every choice variant appears under its label — the same content as the Markdown file. A reader who wants a PDF with their own values uses the guide's **Save as PDF** button.
 
 **Producing the file.** Use a headless Chromium browser — Microsoft Edge is on every Windows machine; Chrome or Chromium elsewhere:
 
@@ -371,8 +480,10 @@ Only when Claude artifact was chosen. Publish the finished, verified HTML as it 
 **What changes inside an artifact**, and how the page copes:
 
 - **Printing is refused.** A guide's **Save as PDF** button hides itself (the fields script detects the artifact by `window.claude`). Ctrl+P in the viewer prints claude.ai, not the doc, so if the user also wants a PDF, choose PDF as a format too.
-- **Direct downloads are refused.** **Download filled copy** goes through the `downloads` capability instead, and the viewer confirms each save. Declare it for any doc with fill-in fields (below); without it the button hides itself.
+- **Direct downloads are refused.** **Export values** and **Download filled copy** go through the `downloads` capability instead, and the viewer confirms each save. Declare it for any doc with fill-in fields (below); without it those buttons hide themselves.
+- **Import works as is**: choosing, dropping and pasting a file are allowed in the frame. This is how values travel between viewers of one artifact: each viewer's values stay in their own browser, so one exports and the other imports.
 - **Copy buttons work** (clipboard writes from a click are allowed; the code already catches a refusal).
+- **Diagrams work as is** and need no capability.
 - **Storage may be missing.** `localStorage` keeps the theme and remembered values for one viewer in one browser, and may throw; the snippets wrap every call.
 - **Section ids**: links only pass a plain `#name`, and claude.ai reserves some names. Never use `settings`, `sidebar`, `customize`, `upgrade`, `downloads` or anything starting `comment-` as an `id`.
 - **Nothing loads from outside** — same as the offline rule, so no change. Links to other sites stay plain `<a href>`; the viewer opens them outside the page.
@@ -385,7 +496,7 @@ Only when Claude artifact was chosen. Publish the finished, verified HTML as it 
 4. **Updating a doc that already has an artifact**: republish to the same artifact (`slug` + `base_version` from `get_artifact`, or find it with `list_artifacts` by title) rather than making a new one, so its link and sharing stay the same. If a capability is being added, declare it before publishing the page that uses it.
 5. Give the user the link. New artifacts are private to them; they share it from the artifact's page on claude.ai (the tools can't change sharing).
 
-**Check it**: open the link in the browser pane (the user may need to sign in to claude.ai there). Check the theme follows the system setting and the toggle works, the nav jumps and highlights, and for a guide: tokens update as you type, Copy values copies, Save as PDF is hidden, and Download filled copy brings up the save confirmation (decline it — no need to download).
+**Check it**: open the link in the browser pane (the user may need to sign in to claude.ai there). Check the theme follows the system setting and the toggle works, the nav jumps and highlights, diagrams respond to clicks and walkthroughs, and for a guide: tokens update as you type, Copy values copies, Save as PDF is hidden, Export values and Download filled copy bring up the save confirmation (decline it — no need to download), and pasting a Copy values list into Import values fills the fields.
 
 ## Where to save and how to deliver
 
