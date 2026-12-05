@@ -4,23 +4,38 @@ Read this when a doc gets fill-in fields (see "Guides and fill-in fields" in [SK
 
 ## Markup
 
-The values bar goes once, in the header: the remember/reset control plus three ways to share the filled-in result.
+The values bar goes once, in the header: the remember/reset control, export and import for passing values between copies of the doc, and three ways to share the filled-in result. The import panel goes right after it.
 
 ```html
 <div class="values-bar">
   <label><input type="checkbox" id="values-remember" checked> Remember my values on this device</label>
   <button type="button" id="values-reset">Reset values</button>
-  <button type="button" id="values-pdf">Save as PDF</button>
-  <button type="button" id="values-download">Download filled copy</button>
+  <button type="button" id="values-export">Export values</button>
+  <button type="button" id="values-import" aria-expanded="false" aria-controls="values-import-panel">Import values</button>
   <button type="button" id="values-copy">Copy values</button>
+  <button type="button" id="values-download">Download filled copy</button>
+  <button type="button" id="values-pdf">Save as PDF</button>
+</div>
+<div class="values-import" id="values-import-panel" hidden>
+  <p>Load values someone shared from this doc: choose or drop their values file, or paste what they sent you (the file's text, or a <b>Copy values</b> list) and press Import. Each value you import replaces yours; fields it leaves out keep what you have.</p>
+  <input type="file" id="values-import-file" accept=".json,.txt,application/json,text/plain" aria-label="Values file">
+  <textarea id="values-import-text" rows="4" spellcheck="false" autocomplete="off" placeholder="…or paste the values here" aria-label="Values to import"></textarea>
+  <div class="values-import-actions">
+    <button type="button" id="values-import-apply">Import</button>
+    <button type="button" id="values-import-undo" hidden>Undo import</button>
+    <button type="button" id="values-import-close">Close</button>
+    <span id="values-import-msg" role="status"></span>
+  </div>
 </div>
 ```
 
-- **Save as PDF** opens the browser's print dialog (choose "Save as PDF" as the printer). The print shows the reader's values in every command, only the variants they chose, and a table of their values; inputs, nav and buttons are hidden.
+- **Export values** saves a small file (`<name>-values.json`) holding the values filled in so far, keyed by field. Send it to a colleague who has their own copy of the doc (the same file, or the same artifact link).
+- **Import values** opens the panel: the colleague chooses or drops that file, or pastes its text or a **Copy values** list, and the values fill their fields. Each imported value replaces theirs, fields the import leaves out keep their value, and **Undo import** puts back what they had. Once imported, the values are remembered in their browser like any they typed (unless they've turned remembering off). A choice is matched by its option's value or text; a value meant for a field this doc doesn't have, or an option it doesn't offer, is skipped and counted in the message.
+- **Copy values** copies a plain-text list (`Label: value`, one per line, under the doc's title) for pasting into a ticket, chat or email, and it imports too. Each code and output block keeps its own Copy button for pasting commands.
 - **Download filled copy** saves a new `.html` file (`<name>-filled.html`) with the values built in as the fields' defaults. Whoever opens it sees the values, can still edit them, and Reset returns to them. It keeps its own storage, so it never mixes with the original's saved values.
-- **Copy values** copies a plain-text list (`Label: value`, one per line, under the doc's title) for pasting into a ticket, chat or email. Each code and output block keeps its own Copy button for pasting commands.
+- **Save as PDF** opens the browser's print dialog (choose "Save as PDF" as the printer). The print shows the reader's values in every command, only the variants they chose, and a table of their values; inputs, nav and buttons are hidden.
 
-The same page works as a published Claude artifact, where the frame refuses printing and direct downloads: the script hides **Save as PDF** there, and **Download filled copy** goes through the artifact's `downloads` capability (the viewer confirms the save). Declare that capability when publishing (see SKILL.md); if it's missing, the button hides itself.
+The same page works as a published Claude artifact, where the frame refuses printing and direct downloads: the script hides **Save as PDF** there, and **Export values** and **Download filled copy** go through the artifact's `downloads` capability (the viewer confirms each save). Declare that capability when publishing (see SKILL.md); if it's missing, those two buttons hide themselves and **Copy values** plus **Import values** still pass values along. Choosing, dropping and pasting a file all work inside an artifact, so Import needs no capability.
 
 A print-only table of the values goes right after the header, one row per field, with a token in each value cell (a choice field's token shows the chosen option's text, and its row has class `choice`):
 
@@ -89,6 +104,15 @@ Uses `--warn` and `--warn-soft` for missing or malformed values and `--accent-so
 .values-bar{display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; margin:14px 0 0; font-size:.85rem; color:var(--muted)}
 .values-bar label{display:inline-flex; align-items:center; gap:6px; cursor:pointer}
 .values-bar button{font:inherit; padding:3px 12px; border-radius:999px; border:1px solid var(--line-strong); background:var(--surface); color:var(--fg); cursor:pointer}
+.values-bar button[aria-expanded="true"]{border-color:var(--accent); color:var(--accent)}
+.values-import{max-width:72ch; margin:12px 0 0; padding:12px 14px; border:1px solid var(--line-strong); border-radius:10px; background:var(--surface); font-size:.88rem}
+.values-import.drop{border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft)}
+.values-import p{margin:0 0 10px; color:var(--muted)}
+.values-import input[type="file"]{font:inherit; max-width:100%; color:var(--muted)}
+.values-import textarea{display:block; box-sizing:border-box; width:100%; margin:10px 0; padding:8px 10px; font-family:var(--f-mono); font-size:.85rem; border:1px solid var(--line-strong); border-radius:6px; background:var(--bg); color:var(--fg); resize:vertical}
+.values-import button, .values-import input[type="file"]::file-selector-button{font:inherit; padding:3px 12px; margin-right:8px; border-radius:999px; border:1px solid var(--line-strong); background:var(--bg); color:var(--fg); cursor:pointer}
+.values-import-actions{display:flex; flex-wrap:wrap; align-items:center; gap:8px 0}
+#values-import-msg{color:var(--fg)}
 .field{display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; max-width:72ch; margin:12px 0 16px; padding:10px 14px; border-radius:10px; background:var(--accent-soft); transition:box-shadow .2s}
 .field label{font-weight:650; min-width:16ch} /* lines the inputs up when labels differ in length */
 .field input, .field select{font:inherit; font-family:var(--f-mono); font-size:.9rem; flex:1 1 16ch; min-width:0; max-width:36ch; padding:5px 10px; border:1px solid var(--line-strong); border-radius:6px; background:var(--surface); color:var(--fg)}
@@ -107,7 +131,7 @@ Uses `--warn` and `--warn-soft` for missing or malformed values and `--accent-so
 .values-table caption{text-align:left; font-weight:650; margin:0 0 6px}
 @media screen{ .print-only{display:none !important} }
 @media print{
-  .values-bar, .field, .copy-btn{display:none !important}
+  .values-bar, .values-import, .field, .copy-btn{display:none !important}
   .code pre{padding:12px 16px}
   .fv{background:none; padding:0; color:inherit}
   html:not(.filled) .values-table tr.choice{display:none} /* a blank print shows every variant, so no choice to report */
@@ -123,7 +147,7 @@ This goes alongside the page's general `@media print` block from SKILL.md (which
 
 ## JS
 
-Values are saved in the browser's `localStorage`, never written into the HTML file: they stay on that browser on that device, and someone you send the file to sees empty fields (that's what **Download filled copy** is for). Set `NAME` to the doc's file name without extension: it's the storage key and the downloaded copy's name. Chrome and Edge give every `file://` page the same storage, so without a unique key two guides would share values.
+Values are saved in the browser's `localStorage`, never written into the HTML file: they stay on that browser on that device, and someone you send the file or the artifact link to sees empty fields (that's what **Export values** / **Import values** and **Download filled copy** are for). Set `NAME` to the doc's file name without extension: it's the storage key, the downloaded files' name, and the `doc` an exported values file names. Chrome and Edge give every `file://` page the same storage, so without a unique key two guides would share values.
 
 **Make this the last `<script>` in `<body>`**, after the nav and theme-button code: its first line records the page's HTML for **Download filled copy**, and only what the browser has read so far gets recorded, so a script placed after it would be missing from the copy. (What the nav and theme scripts have already changed by then, the current-section mark, the theme button's label and the pressed accent swatch, is recomputed when the copy opens.)
 
@@ -234,21 +258,80 @@ Values are saved in the browser's `localStorage`, never written into the HTML fi
     doc.querySelectorAll('script:not([data-doc])').forEach(function (s) { s.remove(); });
     doc.documentElement.removeAttribute('data-theme');
     doc.documentElement.setAttribute('data-filled', String(Date.now()));
-    var html = '<!DOCTYPE html>\n' + doc.documentElement.outerHTML, file = NAME + '-filled.html';
+    return saveFile(NAME + '-filled.html', '<!DOCTYPE html>\n' + doc.documentElement.outerHTML, 'text/html');
+  }
+  function saveFile(file, data, type) {
     if (inArtifact) { // the artifact frame blocks <a download>; the downloads capability asks the viewer to confirm
       return window.claude.use('downloads').then(function (dl) {
         if (!dl) throw { code: 'unavailable' };
-        return dl.save({ filename: file, data: html });
+        return dl.save({ filename: file, data: data });
       });
     }
     var a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    a.href = URL.createObjectURL(new Blob([data], { type: type }));
     a.download = file;
     document.body.appendChild(a);
     a.click();
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
     return Promise.resolve();
+  }
+  function onSaved(btn) { return function () { if (inArtifact) flash(btn, 'Saved'); }; }
+  function onNotSaved(btn) {
+    return function (e) {
+      if (e && e.code === 'declined') flash(btn, 'Cancelled');
+      else if (e && e.code === 'rate_limited') flash(btn, 'Busy: try again');
+      else flash(btn, 'Download not available here');
+    };
+  }
+
+  // export and import: a values file (or a Copy values list) carries the values to someone else's copy of the doc
+  var FORMAT = 'generate-docs/values';
+  function exportText() {
+    var vals = {};
+    Object.keys(fields).forEach(function (name) { if (value(name)) vals[name] = value(name); });
+    return JSON.stringify({ format: FORMAT, version: 1, doc: NAME, title: document.title, exported: new Date().toISOString(), values: vals }, null, 2) + '\n';
+  }
+  function parseValues(text) { // → { values: { field: text }, from: the other doc's title when the file came from a different doc }
+    var data = null, out = {};
+    try { data = JSON.parse(text); } catch (e) {}
+    if (data && typeof data === 'object') {
+      var vals = data.values && typeof data.values === 'object' ? data.values : data;
+      Object.keys(vals).forEach(function (k) { if (typeof vals[k] === 'string' || typeof vals[k] === 'number') out[k] = String(vals[k]); });
+      return { values: out, from: data.format === FORMAT && data.doc && data.doc !== NAME ? String(data.title || data.doc) : '' };
+    }
+    // a Copy values list: "Label: value" lines (a field's name works in place of its label)
+    text.split(/\r?\n/).forEach(function (line) {
+      var low = line.trim().toLowerCase(), best = null;
+      Object.keys(fields).forEach(function (name) {
+        [label(name), name].forEach(function (key) {
+          var k = key.toLowerCase() + ':';
+          if (low.indexOf(k) === 0 && (!best || k.length > best.k.length)) best = { name: name, k: k };
+        });
+      });
+      if (best) out[best.name] = line.trim().slice(best.k.length);
+    });
+    return { values: out, from: '' };
+  }
+  var lastImport = null; // the values before the last import, for Undo
+  function importValues(text) {
+    var parsed = parseValues(text.slice(0, 200000)), took = 0, skipped = 0, before = {};
+    Object.keys(fields).forEach(function (name) { before[name] = fields[name].value; });
+    Object.keys(parsed.values).forEach(function (name) {
+      var el = fields[name], v = parsed.values[name].trim();
+      if (!v || v === '(not filled in)') return;
+      if (!el || v.length > 2000) { skipped++; return; }
+      if (el.tagName === 'SELECT') {
+        var opt = Array.prototype.filter.call(el.options, function (o) { return o.value === v || o.text.trim().toLowerCase() === v.toLowerCase(); })[0];
+        if (!opt) { skipped++; return; }
+        v = opt.value;
+      }
+      el.value = v; // always the field's value, never markup: tokens show it with textContent
+      touched[name] = true;
+      took++;
+    });
+    if (took) { lastImport = before; render(); save(); }
+    return { took: took, skipped: skipped, from: parsed.from };
   }
   function copyText(text) {
     // the clipboard API can be refused (a Claude artifact frame refuses it); fall back to the older copy command
@@ -296,14 +379,17 @@ Values are saved in the browser's `localStorage`, never written into the HTML fi
     });
     touched = {};
     store('values', null);
+    lastImport = null; // nothing left to undo
+    undoBtn.hidden = true;
     render();
   });
 
   var printFilled = false, pdfBtn = document.getElementById('values-pdf'), dlBtn = document.getElementById('values-download');
+  var exportBtn = document.getElementById('values-export');
   pdfBtn.addEventListener('click', function () { printFilled = true; window.print(); });
   if (inArtifact) {
     pdfBtn.hidden = true; // the artifact frame ignores window.print
-    window.claude.use('downloads').then(function (dl) { if (!dl) dlBtn.hidden = true; }); // capability not declared or not available here
+    window.claude.use('downloads').then(function (dl) { if (!dl) dlBtn.hidden = exportBtn.hidden = true; }); // capability not declared or not available here
   }
   // a print with values shows only the chosen variants; a blank one (Ctrl+P on an empty guide, headless PDF) shows them all
   window.addEventListener('beforeprint', function () {
@@ -311,16 +397,53 @@ Values are saved in the browser's `localStorage`, never written into the HTML fi
     document.documentElement.classList.toggle('filled', printFilled || any);
     printFilled = false;
   });
-  dlBtn.addEventListener('click', function () {
-    downloadFilled().then(function () { if (inArtifact) flash(dlBtn, 'Saved'); }, function (e) {
-      if (e && e.code === 'declined') flash(dlBtn, 'Cancelled');
-      else if (e && e.code === 'rate_limited') flash(dlBtn, 'Busy: try again');
-      else { flash(dlBtn, 'Download not available here'); }
-    });
-  });
+  dlBtn.addEventListener('click', function () { downloadFilled().then(onSaved(dlBtn), onNotSaved(dlBtn)); });
+  exportBtn.addEventListener('click', function () { saveFile(NAME + '-values.json', exportText(), 'application/json').then(onSaved(exportBtn), onNotSaved(exportBtn)); });
   var copyBtn = document.getElementById('values-copy');
   copyBtn.addEventListener('click', function () {
     copyText(valuesText()).then(function () { flash(copyBtn, 'Copied'); }, function () { flash(copyBtn, 'Copy failed'); });
+  });
+
+  var importBtn = document.getElementById('values-import'), importPanel = document.getElementById('values-import-panel');
+  var importFile = document.getElementById('values-import-file'), importText = document.getElementById('values-import-text');
+  var importMsg = document.getElementById('values-import-msg'), undoBtn = document.getElementById('values-import-undo');
+  function openImport(open) {
+    importPanel.hidden = !open;
+    importBtn.setAttribute('aria-expanded', String(open));
+    if (open) importText.focus(); else importBtn.focus();
+  }
+  function report(r) {
+    var msg = r.took ? 'Imported ' + r.took + (r.took === 1 ? ' value' : ' values') + (r.from ? ' from “' + r.from + '”' : '') + '.'
+      : 'Nothing imported: none of these values fit this doc’s fields.';
+    if (r.took && r.skipped) msg += ' ' + r.skipped + (r.skipped === 1 ? ' value doesn’t' : ' values don’t') + ' fit a field here.';
+    if (r.took && !remember.checked) msg += ' Remembering is off, so they last until you close the page.';
+    importMsg.textContent = msg;
+    if (r.took) { undoBtn.hidden = false; importText.value = ''; }
+  }
+  function readFile(file) {
+    if (!file) return;
+    if (file.size > 1000000) { importMsg.textContent = 'That file is too big to be a values file.'; return; }
+    file.text().then(function (t) { report(importValues(t)); }, function () { importMsg.textContent = 'Couldn’t read that file.'; });
+  }
+  importBtn.addEventListener('click', function () { openImport(importPanel.hidden); });
+  document.getElementById('values-import-close').addEventListener('click', function () { openImport(false); });
+  importPanel.addEventListener('keydown', function (e) { if (e.key === 'Escape') openImport(false); });
+  document.getElementById('values-import-apply').addEventListener('click', function () {
+    if (!importText.value.trim()) { importMsg.textContent = 'Paste the values first, or choose a file.'; importText.focus(); return; }
+    report(importValues(importText.value));
+  });
+  importFile.addEventListener('change', function () { readFile(importFile.files[0]); importFile.value = ''; });
+  importPanel.addEventListener('dragover', function (e) { e.preventDefault(); importPanel.classList.add('drop'); });
+  importPanel.addEventListener('dragleave', function () { importPanel.classList.remove('drop'); });
+  importPanel.addEventListener('drop', function (e) { e.preventDefault(); importPanel.classList.remove('drop'); readFile(e.dataTransfer.files[0]); });
+  undoBtn.addEventListener('click', function () {
+    if (!lastImport) return;
+    Object.keys(lastImport).forEach(function (name) { fields[name].value = lastImport[name]; });
+    lastImport = null;
+    render(); save();
+    document.getElementById('values-import-apply').focus();
+    undoBtn.hidden = true;
+    importMsg.textContent = 'Import undone: your earlier values are back.';
   });
 
   Object.keys(fields).forEach(function (name) { if (value(name)) touched[name] = true; }); // built-in values in a filled copy
@@ -345,6 +468,8 @@ Values are saved in the browser's `localStorage`, never written into the HTML fi
 - **One input per value.** Two inputs with the same `data-field` would fight; later uses are always tokens.
 - **Don't put a field inside a `data-when` block** unless the value is only used in that variant; otherwise clicking a token can't reach a hidden field.
 - **`pattern` matches the whole entry** (the browser anchors it) and modern browsers compile it with the `v` flag, so escape `-` inside a character class (`[A-Z0-9\-]`). Check each pattern against its own placeholder example.
-- **The filled copy never contains secrets**, because fields never hold them (see SKILL.md). It does contain everything else the reader typed, such as host names, as does the PDF.
+- **The filled copy and the values file never contain secrets**, because fields never hold them (see SKILL.md). They do contain everything else the reader typed, such as host names, as does the PDF.
+- **Imported values are only ever field values.** The script sets them with `.value` and the tokens show them with `textContent`, so a values file can't add markup or script to the page. Keep it that way if you adapt the code.
+- **A values file is keyed by `data-field`**, so renaming a field in a later version of the doc means older files skip that value (the message counts it). A **Copy values** list is matched by label, then by field name.
 - **`autocomplete="off"`** on every field stops the browser restoring values on reload by itself, which would defeat the remember switch.
 - **The script needs `main` to wrap the doc body** (as the page layout already does) so the copy buttons stay off the nav and header.

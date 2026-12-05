@@ -1,0 +1,410 @@
+# Interactive diagrams: starting point
+
+Read this before drawing a diagram in a doc: an architecture overview, a data flow, the path a request takes, a before and after. It's a tested starting point: copy the pieces, adapt the colors to the page's own variables, keep the behavior.
+
+**Every diagram is interactive unless the user asks for a static one.** You write the diagram as plain lists (its parts, the links between them, and optional walkthroughs), and the script draws it as an SVG and wires it up:
+
+- **Hover or tab to a part**: it, its links and the parts it talks to light up; the rest fades.
+- **Click a part** (or press Enter): a panel under the drawing says what the part does and lists what it connects to; clicking a name there moves to that part. Click it again, click empty space or press Esc to clear.
+- **Walk through** (optional): buttons above the drawing play a scenario one step at a time ("Cache miss", "A node fails"). Each step lights the hop it describes, with a moving dash showing which way it goes, and shows the step's text in the panel. Back, Next, the arrow keys and Esc work.
+- **Print and PDF**: the drawing prints as it is, followed by the parts with their details and each walkthrough as a numbered list, so paper loses nothing.
+
+It follows the reader's theme and accent colour, needs no capability in a Claude artifact, and loads nothing from the network.
+
+## What to draw
+
+Draw the mechanism the doc's argument turns on, not an inventory: the boundary being crossed, the hop being added, the store a request reaches. Label every link with what moves along it ("SQL", "writes", "polls every 30s"). When comparing options, draw each option as its own diagram, with the parts they share in the same cells, so the reader can see the link one adds or removes. Up to about 5 columns by 4 rows reads well; past that, split it into two diagrams.
+
+## Markup
+
+```html
+<figure class="dg" id="dg-order-read">
+  <ul class="dg-nodes">
+    <li data-node="browser" data-at="1,1" data-kind="actor"><b>Browser</b> <p>The customer's web app. It only ever talks to the API.</p></li>
+    <li data-node="api" data-at="2,1"><b>Orders API</b> <small>Node 22</small> <p>Checks the cache before the database, and fills the cache on a miss.</p></li>
+    <li data-node="cache" data-at="3,1"><b>Cache</b> <small>Valkey 8</small> <p>Keeps each order for 5 minutes (<code>SET … EX 300</code>).</p></li>
+    <li data-node="pay" data-at="1,2" data-kind="external"><b>Payments</b> <small>Stripe</small> <p>Run by Stripe. Calls our webhook when a payment settles.</p></li>
+    <li data-node="db" data-at="3,2" data-kind="store"><b>Orders DB</b> <small>PostgreSQL 16</small> <p>The source of truth: every write lands here first.</p></li>
+  </ul>
+  <ul class="dg-links">
+    <li data-link="browser>api">HTTPS</li>
+    <li data-link="api>cache" data-dir="both">GET / SET</li>
+    <li data-link="api>db">SQL</li>
+    <li data-link="pay>api" data-style="dashed">webhook</li>
+  </ul>
+  <ul class="dg-groups">
+    <li data-area="2,1 3,2">Private network</li>
+  </ul>
+  <div class="dg-walks">
+    <ol data-walk="Cache miss">
+      <li data-show="browser>api">The browser asks the API for order 42.</li>
+      <li data-show="api>cache">The API looks in the cache first. It isn't there.</li>
+      <li data-show="api>db">So the API reads the order from the database…</li>
+      <li data-show="api>cache">…saves it in the cache for 5 minutes…</li>
+      <li data-show="api>browser">…and sends it back.</li>
+    </ol>
+    <ol data-walk="Cache hit">
+      <li data-show="browser>api">The browser asks for order 42 again.</li>
+      <li data-show="api>cache cache">The cache has it, so the database isn't touched.</li>
+      <li data-show="api>browser">The API answers in a few milliseconds.</li>
+    </ol>
+  </div>
+  <figcaption>Reads go through the cache, and only a miss reaches the database. Dashed: called by Stripe, not by us.</figcaption>
+</figure>
+```
+
+- **Parts** (`.dg-nodes`): one `<li>` each. `data-node` is its id (letters, digits and hyphens); `data-at="column,row"` places it on a grid counted from 1,1 at the top left. The `<b>` is the label drawn in the box (a word or three), the optional `<small>` a second, quieter line (the product or version), and everything after them is the detail the panel shows: a sentence or two, which may hold `<code>` and links. Keep the `<b>` and `<small>` as direct children of the `<li>`, and put no `id` in the detail (the panel copies it).
+- **Kinds** (`data-kind`, optional): `store` draws a cylinder (a database, a bucket, a queue's storage), `external` a dashed box (something you don't run), `actor` a rounded pill (a person or a client). Leave it off for your own services.
+- **Links** (`.dg-links`): `data-link="from>to"` draws an arrow from one part to another, and the text is its label. `data-dir="both"` puts a head at each end (a request and its reply), `data-dir="none"` draws a plain line. `data-style="dashed"` draws it dashed: say in the caption what dashed means (async, optional, called by someone else). Declare a pair of parts once; for traffic both ways use `data-dir="both"`, not two links.
+- **Groups** (`.dg-groups`, optional): `data-area="column,row column,row"` (top-left and bottom-right cells) draws a labeled dashed boundary around those cells: a network, an account, a trust zone, a machine.
+- **Walkthroughs** (`.dg-walks`, optional): one `<ol data-walk="Title">` per scenario, one `<li>` per step. `data-show` lists what the step lights up, separated by spaces: `a>b` is a hop from `a` to `b` (along their link, whichever way it was declared, and the moving dash runs from `a` to `b`), and a lone `a` is a part. Add a walkthrough whenever the doc traces a path through the system ("what happens when…"); it replaces a static numbered diagram, not the prose around it.
+- **Caption**: the claim the picture makes, plus what any dashed line or group means. The script uses it as the drawing's accessible name.
+
+**Layout.** Lines are straight, from box to box. Put linked parts in neighbouring cells, across or diagonally, and keep a part out of the straight path between two others that are linked, or the line will run through it. Leave a cell empty rather than squeezing. Boxes are all one size, set by the longest label, so keep labels short and put the rest in `<small>` or the detail.
+
+## CSS
+
+Uses the page's `--bg`, `--surface`, `--fg`, `--muted`, `--line`, `--line-strong`, `--accent` and `--accent-soft`.
+
+```css
+.dg{margin:24px 0}
+.dg [hidden]{display:none !important}
+.dg > figcaption{margin:8px 0 0; font-size:.9rem; color:var(--muted)}
+.dg > .dg-links, .dg > .dg-groups{display:none} /* drawn in the picture */
+.dg-nodes, .dg-walks ol{margin:8px 0; padding-left:1.3em}
+.dg-nodes small{margin-left:.4em; color:var(--muted)}
+.dg-nodes p, .dg-walks p{margin:2px 0 8px}
+.dg-walks ol::before{content:attr(data-walk); display:block; margin:0 0 4px -1.3em; font-weight:650}
+/* once drawn, the lists stay for screen readers and print */
+@media screen{ .dg.is-live > .dg-nodes, .dg.is-live > .dg-walks{position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap} }
+.dg-stage{--dg-halo:var(--surface); border:1px solid var(--line); border-radius:12px; background:var(--surface); overflow:hidden}
+.dg-bar{display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; padding:10px 14px; border-bottom:1px solid var(--line); font-size:.85rem; color:var(--muted)}
+.dg-bar button, .dg-conn button{font:inherit; cursor:pointer}
+.dg-bar button{padding:4px 12px; border-radius:999px; border:1px solid var(--line-strong); background:var(--bg); color:var(--fg)}
+.dg-bar button[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:var(--bg)}
+.dg-bar button[aria-disabled="true"]{opacity:.45; cursor:default}
+.dg-stepper{display:inline-flex; align-items:center; gap:8px; margin-left:auto}
+.dg-count{min-width:3.5em; text-align:center; font-variant-numeric:tabular-nums}
+.dg-scroll{overflow-x:auto; padding:6px 0}
+.dg-svg{display:block; width:100%; height:auto; margin:0 auto}
+.dg-box{fill:var(--bg); stroke:var(--line-strong); stroke-width:1.5; transition:fill .15s, stroke .15s}
+.dg-node{cursor:pointer; outline:none; transition:opacity .15s}
+.dg-node.external .dg-box{stroke-dasharray:6 4}
+.dg-label{font-size:14px; font-weight:650; fill:var(--fg)}
+.dg-sub{font-size:12px; fill:var(--muted)}
+.dg-node:hover .dg-box, .dg-node.lit .dg-box{stroke:var(--accent)}
+.dg-node.on .dg-box{stroke:var(--accent); stroke-width:2.5; fill:var(--accent-soft)}
+.dg-node:focus-visible .dg-box{stroke:var(--fg); stroke-width:3}
+.dg-line{fill:none; stroke:var(--muted); stroke-width:1.5; transition:stroke .15s}
+.dg-edge.dashed .dg-line{stroke-dasharray:6 5}
+.dg-head{fill:var(--muted)}
+.dg-edge, .dg-elabel{transition:opacity .15s}
+.dg-elabel{font-size:12px; fill:var(--muted); paint-order:stroke; stroke:var(--dg-halo); stroke-width:5px; stroke-linejoin:round}
+.dg-group rect{fill:color-mix(in srgb, var(--fg) 3%, transparent); stroke:var(--line-strong); stroke-dasharray:4 4}
+.dg-group text{font-size:12px; font-weight:650; fill:var(--muted)}
+.dg-edge.lit .dg-line{stroke:var(--accent); stroke-width:2.5}
+.dg-edge.lit .dg-head{fill:var(--accent)}
+.dg-elabel.lit{fill:var(--accent); font-weight:650}
+.has-focus .dg-node:not(.lit), .has-focus .dg-edge:not(.lit), .has-focus .dg-elabel:not(.lit){opacity:.25}
+.dg-edge.flow .dg-line{stroke-dasharray:8 6; animation:dg-flow .9s linear infinite}
+.dg-edge.flow.rev .dg-line{animation-direction:reverse}
+@keyframes dg-flow{to{stroke-dashoffset:-14}}
+@media (prefers-reduced-motion:reduce){ .dg-edge.flow .dg-line{animation:none; stroke-dasharray:none} }
+.dg-panel{min-height:5.5em; padding:12px 16px; border-top:1px solid var(--line)}
+.dg-panel p{margin:0 0 6px}
+.dg-panel-title{font-weight:650}
+.dg-panel-sub{font-weight:400; color:var(--muted)}
+.dg-hint{color:var(--muted)}
+.dg-conn{display:flex; flex-wrap:wrap; gap:4px 16px; margin:8px 0 0; padding:0; list-style:none; font-size:.88rem; color:var(--muted)}
+.dg-conn button{padding:0; border:0; background:none; color:var(--accent); text-decoration:underline; text-underline-offset:2px}
+@media print{
+  .dg{display:flex; flex-direction:column}
+  .dg-stage{order:-2}
+  .dg > figcaption{order:-1; margin:4px 0 8px} /* the caption right under the drawing, then the lists */
+  .dg-bar, .dg-panel{display:none !important}
+  .dg-stage{--dg-halo:var(--bg); border:0; background:none; break-inside:avoid; -webkit-print-color-adjust:exact; print-color-adjust:exact}
+  .dg-scroll{overflow:visible}
+  .dg-svg{min-width:0 !important}
+}
+```
+
+## JS
+
+Put it in a `<script data-doc>` near the end of `<body>`, after the nav and theme code and before a guide's fields script (which stays last). It draws every `figure.dg` on the page. A guide's **Download filled copy** saves the page with the drawing already in it, so the script removes an old drawing before making a new one.
+
+```js
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var LABEL = 14, SUB = 12, LINE = 18, SUBLINE = 15, HGAP = 96, VGAP = 60, PAD = 32;
+  var meter = document.createElement('canvas').getContext('2d');
+
+  function svg(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function tag(name, cls, parent, text) {
+    var e = document.createElement(name);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function button(cls, parent, text) { var b = tag('button', cls, parent, text); b.type = 'button'; return b; }
+  function pt(x, y) { return Math.round(x * 10) / 10 + ',' + Math.round(y * 10) / 10; }
+  function width(s, size, weight, family) { meter.font = weight + ' ' + size + 'px ' + family; return meter.measureText(s).width; }
+  function wrap(s, max, size, weight, family) {
+    var lines = [], line = '';
+    s.split(/\s+/).forEach(function (w) {
+      var t = line ? line + ' ' + w : w;
+      if (line && width(t, size, weight, family) > max) { lines.push(line); line = w; } else line = t;
+    });
+    if (line) lines.push(line);
+    return lines;
+  }
+  function copyOf(li, skip) { // a list item's content for the panel, minus its label elements
+    var frag = document.createDocumentFragment();
+    Array.prototype.forEach.call(li.childNodes, function (c) { if (skip.indexOf(c) < 0) frag.appendChild(c.cloneNode(true)); });
+    return frag;
+  }
+
+  document.querySelectorAll('figure.dg').forEach(function (fig) {
+    var old = fig.querySelector(':scope > .dg-stage');
+    if (old) old.remove(); // a guide's filled copy saves the drawing: draw it afresh
+    var family = getComputedStyle(fig).fontFamily;
+    var nodes = {}, list = [], links = [], walks = [];
+
+    fig.querySelectorAll(':scope > .dg-nodes > li[data-node]').forEach(function (li) {
+      var at = (li.getAttribute('data-at') || '').split(',').map(Number);
+      var b = li.querySelector(':scope > b, :scope > strong'), small = li.querySelector(':scope > small');
+      var n = { id: li.getAttribute('data-node'), li: li, col: at[0] || 1, row: at[1] || 1, kind: li.getAttribute('data-kind') || '',
+        label: (b ? b.textContent : li.getAttribute('data-node')).trim(), sub: small ? small.textContent.trim() : '', skip: [b, small], links: [] };
+      nodes[n.id] = n;
+      list.push(n);
+    });
+    if (!list.length) return;
+    fig.querySelectorAll(':scope > .dg-links > li[data-link]').forEach(function (li) {
+      var ends = li.getAttribute('data-link').split('>'), a = nodes[ends[0].trim()], b = nodes[(ends[1] || '').trim()];
+      if (!a || !b) { console.warn('Diagram ' + (fig.id || '') + ': link "' + li.getAttribute('data-link') + '" names a part that is not listed'); return; }
+      var l = { from: a, to: b, label: li.textContent.trim(), dir: li.getAttribute('data-dir') || 'one', dashed: li.getAttribute('data-style') === 'dashed' };
+      links.push(l);
+      a.links.push(l);
+      b.links.push(l);
+    });
+    fig.querySelectorAll(':scope > .dg-walks > ol[data-walk]').forEach(function (ol) {
+      if (ol.children.length) walks.push({ title: ol.getAttribute('data-walk'), steps: Array.prototype.slice.call(ol.children) });
+    });
+
+    // layout: every box is one size, set by the longest label, on a grid of columns and rows
+    var longest = 0, textH = 0, cols = 1, rows = 1;
+    list.forEach(function (n) { longest = Math.max(longest, width(n.label, LABEL, 650, family), n.sub ? width(n.sub, SUB, 400, family) : 0); });
+    var boxW = Math.round(Math.min(200, Math.max(116, longest + 28)));
+    list.forEach(function (n) {
+      n.lines = wrap(n.label, boxW - 20, LABEL, 650, family);
+      n.subLines = n.sub ? wrap(n.sub, boxW - 20, SUB, 400, family) : [];
+      n.textH = n.lines.length * LINE + n.subLines.length * SUBLINE;
+      textH = Math.max(textH, n.textH);
+      cols = Math.max(cols, n.col);
+      rows = Math.max(rows, n.row);
+    });
+    var boxH = Math.max(52, textH + 26);
+    function left(col) { return PAD + (col - 1) * (boxW + HGAP); }
+    function top(row) { return PAD + (row - 1) * (boxH + VGAP); }
+    var W = left(cols) + boxW + PAD, H = top(rows) + boxH + PAD;
+    list.forEach(function (n) { n.x = left(n.col); n.y = top(n.row); n.cx = n.x + boxW / 2; n.cy = n.y + boxH / 2; });
+
+    var stage = tag('div', 'dg-stage');
+    fig.insertBefore(stage, fig.firstElementChild);
+    var state = { sel: null, hover: null, walk: null, step: 0 }, stepper, prev, next, count;
+    if (walks.length) {
+      var bar = tag('div', 'dg-bar', stage);
+      tag('span', '', bar, 'Walk through:');
+      walks.forEach(function (w) {
+        w.btn = button('', bar, w.title);
+        w.btn.setAttribute('aria-pressed', 'false');
+        w.btn.addEventListener('click', function () { if (state.walk === w) stop(); else start(w); });
+      });
+      stepper = tag('span', 'dg-stepper', bar);
+      stepper.hidden = true;
+      prev = button('', stepper, '← Back');
+      count = tag('span', 'dg-count', stepper);
+      next = button('', stepper, 'Next →');
+      prev.addEventListener('click', function () { go(-1); });
+      next.addEventListener('click', function () { go(1); });
+      button('', stepper, 'Done').addEventListener('click', function () { stop(); });
+    }
+
+    var cap = fig.querySelector(':scope > figcaption'), scroller = tag('div', 'dg-scroll', stage);
+    var root = svg('svg', { class: 'dg-svg', viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, role: 'group', 'aria-label': cap ? cap.textContent.trim() : 'Diagram' }, scroller);
+    root.style.maxWidth = Math.round(W * 1.25) + 'px';    // grows a little to fill a wide page, no further
+    root.style.minWidth = Math.round(W * 0.75) + 'px';    // and shrinks to 3/4 at most: narrow screens scroll sideways instead
+    var groupLayer = svg('g', {}, root), edgeLayer = svg('g', {}, root), nodeLayer = svg('g', {}, root), labelLayer = svg('g', {}, root);
+
+    fig.querySelectorAll(':scope > .dg-groups > li[data-area]').forEach(function (li) {
+      var p = li.getAttribute('data-area').trim().split(/\s+/).map(function (s) { return s.split(',').map(Number); });
+      var a = p[0], b = p[1] || p[0], x = left(a[0]) - 16, y = top(a[1]) - 28;
+      var g = svg('g', { class: 'dg-group' }, groupLayer);
+      svg('rect', { x: x, y: y, width: left(b[0]) + boxW + 16 - x, height: top(b[1]) + boxH + 14 - y, rx: 12 }, g);
+      svg('text', { x: x + 12, y: y + 17 }, g).textContent = li.textContent.trim();
+    });
+
+    function exit(n, ux, uy) { // where a line leaving n's centre along (ux, uy) crosses its border, plus a small gap
+      var t = Math.min(ux ? (boxW / 2 + 4) / Math.abs(ux) : Infinity, uy ? (boxH / 2 + 4) / Math.abs(uy) : Infinity);
+      return [n.cx + ux * t, n.cy + uy * t];
+    }
+    function head(g, tip, ux, uy) {
+      var bx = tip[0] - ux * 10, by = tip[1] - uy * 10;
+      svg('path', { class: 'dg-head', d: 'M' + pt(tip[0], tip[1]) + 'L' + pt(bx - uy * 5, by + ux * 5) + 'L' + pt(bx + uy * 5, by - ux * 5) + 'Z' }, g);
+    }
+    links.forEach(function (l) {
+      var dx = l.to.cx - l.from.cx, dy = l.to.cy - l.from.cy, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+      var p = exit(l.from, ux, uy), q = exit(l.to, -ux, -uy);
+      var s = l.dir === 'both' ? 6 : 0, e = l.dir === 'none' ? 0 : 6; // stop the line under its arrowheads
+      l.g = svg('g', { class: 'dg-edge' + (l.dashed ? ' dashed' : '') }, edgeLayer);
+      svg('path', { class: 'dg-line', d: 'M' + pt(p[0] + ux * s, p[1] + uy * s) + 'L' + pt(q[0] - ux * e, q[1] - uy * e) }, l.g);
+      if (l.dir !== 'none') head(l.g, q, ux, uy);
+      if (l.dir === 'both') head(l.g, p, -ux, -uy);
+      if (l.label) { // above a level line, beside an upright one, on a slanted one: clear of the arrowheads
+        var mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, level = Math.abs(uy) < 0.3, upright = Math.abs(ux) < 0.3;
+        l.text = svg('text', { class: 'dg-elabel', x: Math.round(upright ? mx + 9 : mx), y: Math.round(level ? my - 8 : my + 4), 'text-anchor': upright ? 'start' : 'middle' }, labelLayer);
+        l.text.textContent = l.label;
+      }
+    });
+
+    list.forEach(function (n) {
+      n.g = svg('g', { class: 'dg-node' + (n.kind ? ' ' + n.kind : ''), tabindex: '0', role: 'button', 'aria-pressed': 'false',
+        'aria-label': n.label + (n.sub ? ' (' + n.sub + ')' : '') }, nodeLayer);
+      var x = n.x, y = n.y, rx = boxW / 2, ry = 8, h = boxH - 2 * ry;
+      if (n.kind === 'store') { // a cylinder: body with its bottom curve and the back of the top, then the top's front curve
+        svg('path', { class: 'dg-box', d: 'M' + pt(x, y + ry) + 'v' + h + 'a' + rx + ',' + ry + ' 0 0 0 ' + boxW + ',0v' + -h + 'a' + rx + ',' + ry + ' 0 0 0 ' + -boxW + ',0z' +
+          'M' + pt(x, y + ry) + 'a' + rx + ',' + ry + ' 0 0 0 ' + boxW + ',0' }, n.g);
+      } else {
+        svg('rect', { class: 'dg-box', x: x, y: y, width: boxW, height: boxH, rx: n.kind === 'actor' ? boxH / 2 : 8 }, n.g);
+      }
+      var ty = n.cy - n.textH / 2 + (n.kind === 'store' ? ry / 2 : 0), t = svg('text', { 'text-anchor': 'middle' }, n.g);
+      n.lines.forEach(function (s, i) { svg('tspan', { class: 'dg-label', x: n.cx, y: Math.round(ty + 13.5 + i * LINE) }, t).textContent = s; });
+      n.subLines.forEach(function (s, i) { svg('tspan', { class: 'dg-sub', x: n.cx, y: Math.round(ty + n.lines.length * LINE + 11.5 + i * SUBLINE) }, t).textContent = s; });
+    });
+
+    var panel = tag('div', 'dg-panel', stage);
+    panel.setAttribute('aria-live', 'polite');
+    var hint = 'Select a part to see what it does and what it connects to' + (walks.length ? ', or walk through a scenario step by step.' : '.');
+
+    function linkOf(a, b) { return links.filter(function (l) { return (l.from === a && l.to === b) || (l.from === b && l.to === a); })[0]; }
+    function paint() {
+      var litNodes = [], litEdges = [], flows = [];
+      if (state.walk) {
+        (state.walk.steps[state.step].getAttribute('data-show') || '').split(/\s+/).forEach(function (tok) {
+          var ends = tok.split('>'), a = nodes[ends[0]], b = nodes[ends[1]], l = a && b && linkOf(a, b);
+          if (a) litNodes.push(a);
+          if (b) litNodes.push(b);
+          if (l) { litEdges.push(l); flows.push({ l: l, rev: l.from !== a }); }
+        });
+      } else {
+        var n = nodes[state.hover] || nodes[state.sel];
+        if (n) {
+          litNodes.push(n);
+          n.links.forEach(function (l) { litEdges.push(l); litNodes.push(l.from === n ? l.to : l.from); });
+        }
+      }
+      root.classList.toggle('has-focus', litNodes.length > 0);
+      list.forEach(function (n) {
+        var on = n.id === state.sel && !state.walk;
+        n.g.classList.toggle('lit', litNodes.indexOf(n) >= 0);
+        n.g.classList.toggle('on', on);
+        n.g.setAttribute('aria-pressed', String(on));
+      });
+      links.forEach(function (l) {
+        var f = flows.filter(function (x) { return x.l === l; })[0], lit = litEdges.indexOf(l) >= 0;
+        l.g.classList.toggle('lit', lit);
+        l.g.classList.toggle('flow', !!f);
+        l.g.classList.toggle('rev', !!f && f.rev);
+        if (l.text) l.text.classList.toggle('lit', lit);
+      });
+      if (state.walk) reveal(litNodes); else if (nodes[state.sel] && !state.hover) reveal([nodes[state.sel]]);
+    }
+    function reveal(ns) { // on a narrow screen, scroll the drawing sideways to the parts in play
+      if (!ns.length || scroller.scrollWidth <= scroller.clientWidth) return;
+      var k = root.getBoundingClientRect().width / W;
+      var x1 = Math.min.apply(null, ns.map(function (n) { return n.x; })) * k, x2 = Math.max.apply(null, ns.map(function (n) { return n.x + boxW; })) * k;
+      if (x1 < scroller.scrollLeft || x2 > scroller.scrollLeft + scroller.clientWidth) {
+        scroller.scrollTo({ left: (x1 + x2 - scroller.clientWidth) / 2, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      }
+    }
+    function fill() {
+      panel.textContent = '';
+      var n = nodes[state.sel], w = state.walk;
+      if (w) {
+        tag('p', 'dg-panel-title', panel, w.title + ': step ' + (state.step + 1) + ' of ' + w.steps.length);
+        tag('div', '', panel).appendChild(copyOf(w.steps[state.step], []));
+        count.textContent = (state.step + 1) + ' / ' + w.steps.length;
+        prev.setAttribute('aria-disabled', String(state.step === 0));
+        next.setAttribute('aria-disabled', String(state.step === w.steps.length - 1));
+      } else if (n) {
+        var title = tag('p', 'dg-panel-title', panel, n.label);
+        if (n.sub) tag('span', 'dg-panel-sub', title, ' · ' + n.sub);
+        tag('div', '', panel).appendChild(copyOf(n.li, n.skip));
+        if (n.links.length) {
+          var ul = tag('ul', 'dg-conn', panel);
+          n.links.forEach(function (l) {
+            var other = l.from === n ? l.to : l.from;
+            var li = tag('li', '', ul, (l.dir === 'both' ? '↔' : l.dir === 'none' ? '—' : l.from === n ? '→' : '←') + ' ');
+            button('', li, other.label).addEventListener('click', function () { select(other.id); other.g.focus({ preventScroll: true }); });
+            if (l.label) li.appendChild(document.createTextNode(' · ' + l.label));
+          });
+        }
+      } else {
+        tag('p', 'dg-hint', panel, hint);
+      }
+    }
+    function select(id) { if (state.walk) stop(true); state.sel = id; paint(); fill(); }
+    function start(w) {
+      state.walk = w; state.step = 0; state.sel = null;
+      walks.forEach(function (x) { x.btn.setAttribute('aria-pressed', String(x === w)); });
+      stepper.hidden = false;
+      paint(); fill();
+    }
+    function stop(quiet) {
+      var w = state.walk;
+      if (!w) return;
+      if (stepper.contains(document.activeElement)) w.btn.focus(); // Done is about to hide: keep focus in the bar
+      state.walk = null;
+      walks.forEach(function (x) { x.btn.setAttribute('aria-pressed', 'false'); });
+      stepper.hidden = true;
+      if (!quiet) { paint(); fill(); }
+    }
+    function go(d) {
+      var s = state.step + d;
+      if (!state.walk || s < 0 || s >= state.walk.steps.length) return;
+      state.step = s;
+      paint(); fill();
+    }
+
+    list.forEach(function (n) {
+      function toggle() { select(state.sel === n.id && !state.walk ? null : n.id); }
+      n.g.addEventListener('click', toggle);
+      n.g.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+      n.g.addEventListener('pointerenter', function () { state.hover = n.id; if (!state.walk) paint(); });
+      n.g.addEventListener('focus', function () { if (n.g.matches(':focus-visible')) { state.hover = n.id; if (!state.walk) paint(); } });
+      ['pointerleave', 'blur'].forEach(function (ev) { n.g.addEventListener(ev, function () { state.hover = null; if (!state.walk) paint(); }); });
+    });
+    root.addEventListener('click', function (e) { if (!e.target.closest('.dg-node') && state.sel && !state.walk) select(null); });
+    fig.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && (state.walk || state.sel)) { if (state.walk) stop(); else select(null); }
+      else if (state.walk && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); go(e.key === 'ArrowRight' ? 1 : -1); }
+    });
+    window.addEventListener('beforeprint', function () { stop(true); state.sel = null; state.hover = null; paint(); fill(); });
+
+    paint(); fill();
+    fig.classList.add('is-live');
+  });
+})();
+```
+
+## Notes
+
+- **A static diagram only when asked.** If the user wants a plain picture, hand-draw an inline `<svg>` in a `<figure>` with a `<figcaption>`, `role="img"` and an `aria-label`, themed with the same CSS variables. Never an image file or a screenshot, and never Mermaid or DOT source: nothing renders it offline.
+- **Markdown version.** Draw a small ASCII sketch of the same boxes and arrows in a fenced block, then the parts as a list (**label** (small): detail) and each walkthrough as a numbered list under its title.
+- **One figure, one claim.** A second scenario on the same parts is a second walkthrough, not a second diagram; a different set of parts is a second diagram.
+- **Check it** in the browser: hover and tab across the parts (each lights its links and neighbours); click one (the panel shows its detail and connections, and a connection's name moves to that part); press Esc; play each walkthrough to its end and back with the buttons and the arrow keys (the dash runs the way the step says). Switch theme and accent: boxes, lines and labels follow. At a narrow width the drawing scrolls sideways inside its frame instead of widening the page. Print preview shows the drawing with nothing faded, then the parts and steps as lists. No line runs through a box it doesn't connect to, and no label sits on a box.
