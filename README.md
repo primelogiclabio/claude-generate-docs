@@ -37,7 +37,10 @@ Markdown. The files share one name:
   each step goes. They follow the theme and accent, scroll sideways on a
   phone, and print as the drawing plus a list of the parts and steps.
   **Copy image**, **Save PNG** and **Save SVG** give you a copy of the
-  drawing to paste or share.
+  drawing to paste or share. Two parts can have a link each way (a send
+  and a webhook back), a link can end on a whole group (a server and the
+  parts inside it), and a long label at the edge widens the drawing
+  instead of being cut off.
 
   Guides can have **fill-in fields** for values only you know, such as a
   version, port or host name. You type each value once, in the step that

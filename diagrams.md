@@ -31,6 +31,7 @@ Draw the mechanism the doc's argument turns on, not an inventory: the boundary b
     <li data-link="browser>api">HTTPS</li>
     <li data-link="api>cache" data-dir="both">GET / SET</li>
     <li data-link="api>db">SQL</li>
+    <li data-link="api>pay">charge</li>
     <li data-link="pay>api" data-style="dashed">webhook</li>
   </ul>
   <ul class="dg-groups">
@@ -56,12 +57,33 @@ Draw the mechanism the doc's argument turns on, not an inventory: the boundary b
 
 - **Parts** (`.dg-nodes`): one `<li>` each. `data-node` is its id (letters, digits and hyphens); `data-at="column,row"` places it on a grid counted from 1,1 at the top left. The `<b>` is the label drawn in the box (a word or three), the optional `<small>` a second, quieter line (the product or version), and everything after them is the detail the panel shows: a sentence or two, which may hold `<code>` and links. Keep the `<b>` and `<small>` as direct children of the `<li>`, and put no `id` in the detail (the panel copies it).
 - **Kinds** (`data-kind`, optional): `store` draws a cylinder (a database, a bucket, a queue's storage), `external` a dashed box (something you don't run), `actor` a rounded pill (a person or a client). Leave it off for your own services.
-- **Links** (`.dg-links`): `data-link="from>to"` draws an arrow from one part to another, and the text is its label. `data-dir="both"` puts a head at each end (a request and its reply), `data-dir="none"` draws a plain line. `data-style="dashed"` draws it dashed: say in the caption what dashed means (async, optional, called by someone else). Declare a pair of parts once; for traffic both ways use `data-dir="both"`, not two links.
-- **Groups** (`.dg-groups`, optional): `data-area="column,row column,row"` (top-left and bottom-right cells) draws a labeled dashed boundary around those cells: a network, an account, a trust zone, a machine.
-- **Walkthroughs** (`.dg-walks`, optional): one `<ol data-walk="Title">` per scenario, one `<li>` per step. `data-show` lists what the step lights up, separated by spaces: `a>b` is a hop from `a` to `b` (along their link, whichever way it was declared, and the moving dash runs from `a` to `b`), and a lone `a` is a part. Add a walkthrough whenever the doc traces a path through the system ("what happens when…"); it replaces a static numbered diagram, not the prose around it.
+- **Links** (`.dg-links`): `data-link="from>to"` draws an arrow from one part to another, and the text is its label. `data-dir="both"` puts a head at each end (a request and its reply), `data-dir="none"` draws a plain line. `data-style="dashed"` draws it dashed: say in the caption what dashed means (async, optional, called by someone else). A request and its reply are one link with `data-dir="both"`. When the two ways carry different things, like the charge we send and the webhook that comes back later, give the pair two links, one each way with its own label: they run side by side, each label on its own side. Two is the most a pair can have.
+- **Groups** (`.dg-groups`, optional): `data-area="column,row column,row"` (top-left and bottom-right cells) draws a labeled dashed boundary around those cells: a network, an account, a trust zone, a machine. Add `data-group="name"` (same rules as a part's id, and not one of them) when something talks to the whole group rather than to a part inside it: a link or a walkthrough step can then name the group like a part, and its arrow stops at the group's frame. See [Linking to a group](#linking-to-a-group).
+- **Walkthroughs** (`.dg-walks`, optional): one `<ol data-walk="Title">` per scenario, one `<li>` per step. `data-show` lists what the step lights up, separated by spaces: `a>b` is a hop from `a` to `b` (along their link, whichever way it was declared, and the moving dash runs from `a` to `b`; when the pair has two links, the one declared from `a` to `b`), and a lone `a` is a part or a named group. Add a walkthrough whenever the doc traces a path through the system ("what happens when…"); it replaces a static numbered diagram, not the prose around it.
 - **Caption**: the claim the picture makes, plus what any dashed line or group means. The script uses it as the drawing's accessible name.
 
-**Layout.** Lines are straight, from box to box. Put linked parts in neighbouring cells, across or diagonally, and keep a part out of the straight path between two others that are linked, or the line will run through it. Leave a cell empty rather than squeezing. Boxes are all one size, set by the longest label, so keep labels short and put the rest in `<small>` or the detail.
+**Layout.** Lines are straight, from box to box. Put linked parts in neighbouring cells, across or diagonally, and keep a part out of the straight path between two others that are linked, or the line will run through it. Leave a cell empty rather than squeezing. Boxes are all one size, set by the longest label, so keep labels short and put the rest in `<small>` or the detail. A label on a level link has only the gap between its two boxes, about 12 characters, and two links between a level pair share that gap (one label above, one below). A link label may stick out past the outer columns (beside a line in the last column, say): the drawing widens to fit it.
+
+### Linking to a group
+
+When a client talks to a server as a whole (the server's parts are drawn inside it), name the group and link to it. The arrow runs straight to the nearest side of the frame when the part is level with it (beside it, or above or below it), and to near a corner when it's diagonal, so place the part level with the group.
+
+```html
+<ul class="dg-nodes">
+  <li data-node="pub" data-at="2,1" data-kind="actor"><b>Publisher</b> <p>…</p></li>
+  <li data-node="chan" data-at="2,2"><b>Channel</b> <p>…</p></li>
+  <li data-node="del" data-at="3,2"><b>Delivery</b> <p>…</p></li>
+</ul>
+<ul class="dg-links">
+  <li data-link="pub>valkey">PUBLISH</li>
+  <li data-link="chan>del">fan out</li>
+</ul>
+<ul class="dg-groups">
+  <li data-group="valkey" data-area="2,2 3,2">Valkey, port 6379</li>
+</ul>
+```
+
+Here `pub` sits above the group's first column, so `PUBLISH` drops straight onto its top edge. Hovering Publisher lights the frame too, and a step can show `pub>valkey`. A link can't join a group to a part inside it (link the part itself), and the panel names a group without making it clickable.
 
 ## CSS
 
@@ -105,6 +127,9 @@ Uses the page's `--bg`, `--surface`, `--fg`, `--muted`, `--line`, `--line-strong
 .dg-elabel{font-size:12px; fill:var(--muted); paint-order:stroke; stroke:var(--dg-halo); stroke-width:5px; stroke-linejoin:round}
 .dg-group rect{fill:color-mix(in srgb, var(--fg) 3%, transparent); stroke:var(--line-strong); stroke-dasharray:4 4}
 .dg-group text{font-size:12px; font-weight:650; fill:var(--muted)}
+.dg-group rect, .dg-group text{transition:stroke .15s, fill .15s}
+.dg-group.lit rect{stroke:var(--accent)}
+.dg-group.lit text{fill:var(--accent)}
 .dg-edge.lit .dg-line{stroke:var(--accent); stroke-width:2.5}
 .dg-edge.lit .dg-head{fill:var(--accent)}
 .dg-elabel.lit{fill:var(--accent); font-weight:650}
@@ -138,7 +163,7 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
 ```js
 (function () {
   var NS = 'http://www.w3.org/2000/svg';
-  var LABEL = 14, SUB = 12, LINE = 18, SUBLINE = 15, HGAP = 96, VGAP = 60, PAD = 32;
+  var LABEL = 14, SUB = 12, LINE = 18, SUBLINE = 15, HGAP = 96, VGAP = 60, PAD = 32, LANE = 8;
   var meter = document.createElement('canvas').getContext('2d');
 
   function svg(name, attrs, parent) {
@@ -176,7 +201,8 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
     var old = fig.querySelector(':scope > .dg-stage');
     if (old) old.remove(); // a guide's filled copy saves the drawing: draw it afresh
     var family = getComputedStyle(fig).fontFamily;
-    var nodes = {}, list = [], links = [], walks = [];
+    var nodes = {}, list = [], groups = {}, frames = [], links = [], pairs = {}, walks = [];
+    function warn(s) { console.warn('Diagram ' + (fig.id || '') + ': ' + s); }
 
     fig.querySelectorAll(':scope > .dg-nodes > li[data-node]').forEach(function (li) {
       var at = (li.getAttribute('data-at') || '').split(',').map(Number);
@@ -187,10 +213,24 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
       list.push(n);
     });
     if (!list.length) return;
+    fig.querySelectorAll(':scope > .dg-groups > li[data-area]').forEach(function (li) {
+      var p = li.getAttribute('data-area').trim().split(/\s+/).map(function (s) { return s.split(',').map(Number); });
+      var g = { id: (li.getAttribute('data-group') || '').trim(), label: li.textContent.trim(), a: p[0], b: p[1] || p[0], group: true, links: [] };
+      if (nodes[g.id]) warn('group "' + g.id + '" has the same name as a part, so links and steps reach the part');
+      else if (g.id) groups[g.id] = g;
+      frames.push(g);
+    });
+    function end(id) { id = (id || '').trim(); return nodes[id] || groups[id]; } // a link or a step names a part or a named group
+    function span(e) { return e.group ? [Math.min(e.a[0], e.b[0]), Math.max(e.a[0], e.b[0]), Math.min(e.a[1], e.b[1]), Math.max(e.a[1], e.b[1])] : [e.col, e.col, e.row, e.row]; }
     fig.querySelectorAll(':scope > .dg-links > li[data-link]').forEach(function (li) {
-      var ends = li.getAttribute('data-link').split('>'), a = nodes[ends[0].trim()], b = nodes[(ends[1] || '').trim()];
-      if (!a || !b) { console.warn('Diagram ' + (fig.id || '') + ': link "' + li.getAttribute('data-link') + '" names a part that is not listed'); return; }
-      var l = { from: a, to: b, label: li.textContent.trim(), dir: li.getAttribute('data-dir') || 'one', dashed: li.getAttribute('data-style') === 'dashed' };
+      var ends = li.getAttribute('data-link').split('>'), a = end(ends[0]), b = end(ends[1]), name = '"' + li.getAttribute('data-link') + '"';
+      if (!a || !b) { warn('link ' + name + ' names a part that is not listed'); return; }
+      var sa = span(a), sb = span(b);
+      if ((a.group || b.group) && sa[0] <= sb[1] && sb[0] <= sa[1] && sa[2] <= sb[3] && sb[2] <= sa[3]) { warn('link ' + name + ' joins a group to something inside it'); return; }
+      var key = [a.id, b.id].sort().join(' '), pair = pairs[key] || (pairs[key] = []);
+      if (pair.length === 2) { warn('link ' + name + ' is a third link between the same two ends'); return; }
+      var l = { from: a, to: b, label: li.textContent.trim(), dir: li.getAttribute('data-dir') || 'one', dashed: li.getAttribute('data-style') === 'dashed', pair: pair };
+      pair.push(l);
       links.push(l);
       a.links.push(l);
       b.links.push(l);
@@ -214,8 +254,12 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
     var boxH = Math.max(52, textH + 26);
     function left(col) { return PAD + (col - 1) * (boxW + HGAP); }
     function top(row) { return PAD + (row - 1) * (boxH + VGAP); }
-    var W = left(cols) + boxW + PAD, H = top(rows) + boxH + PAD;
-    list.forEach(function (n) { n.x = left(n.col); n.y = top(n.row); n.cx = n.x + boxW / 2; n.cy = n.y + boxH / 2; });
+    var X0 = 0, Y0 = 0, W = left(cols) + boxW + PAD, H = top(rows) + boxH + PAD; // the drawing's frame: grows to fit labels that run past it
+    list.forEach(function (n) { n.x = left(n.col); n.y = top(n.row); n.cx = n.x + boxW / 2; n.cy = n.y + boxH / 2; n.w = boxW; n.hw = boxW / 2; n.hh = boxH / 2; n.gap = 4; });
+    frames.forEach(function (g) {
+      g.x = left(g.a[0]) - 16; g.y = top(g.a[1]) - 28; g.w = left(g.b[0]) + boxW + 16 - g.x; g.h = top(g.b[1]) + boxH + 14 - g.y;
+      g.hw = g.w / 2; g.hh = g.h / 2; g.cx = g.x + g.hw; g.cy = g.y + g.hh; g.gap = 3;
+    });
 
     var stage = tag('div', 'dg-stage');
     fig.insertBefore(stage, fig.firstElementChild);
@@ -241,41 +285,83 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
     var copyImg = button('', tools, 'Copy image'), savePng = button('', tools, 'Save PNG'), saveSvg = button('', tools, 'Save SVG');
 
     var cap = fig.querySelector(':scope > figcaption'), scroller = tag('div', 'dg-scroll', stage);
-    var root = svg('svg', { class: 'dg-svg', viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, role: 'group', 'aria-label': cap ? cap.textContent.trim() : 'Diagram' }, scroller);
-    root.style.maxWidth = Math.round(W * 1.25) + 'px';    // grows a little to fill a wide page, no further
-    root.style.minWidth = Math.round(W * 0.75) + 'px';    // and shrinks to 3/4 at most: narrow screens scroll sideways instead
+    var root = svg('svg', { class: 'dg-svg', role: 'group', 'aria-label': cap ? cap.textContent.trim() : 'Diagram' }, scroller);
     var groupLayer = svg('g', {}, root), edgeLayer = svg('g', {}, root), nodeLayer = svg('g', {}, root), labelLayer = svg('g', {}, root);
 
-    fig.querySelectorAll(':scope > .dg-groups > li[data-area]').forEach(function (li) {
-      var p = li.getAttribute('data-area').trim().split(/\s+/).map(function (s) { return s.split(',').map(Number); });
-      var a = p[0], b = p[1] || p[0], x = left(a[0]) - 16, y = top(a[1]) - 28;
-      var g = svg('g', { class: 'dg-group' }, groupLayer);
-      svg('rect', { x: x, y: y, width: left(b[0]) + boxW + 16 - x, height: top(b[1]) + boxH + 14 - y, rx: 12 }, g);
-      svg('text', { x: x + 12, y: y + 17 }, g).textContent = li.textContent.trim();
+    frames.forEach(function (g) {
+      g.el = svg('g', { class: 'dg-group' }, groupLayer);
+      svg('rect', { x: g.x, y: g.y, width: g.w, height: g.h, rx: 12 }, g.el);
+      svg('text', { x: g.x + 12, y: g.y + 17 }, g.el).textContent = g.label;
     });
 
-    function exit(n, ux, uy) { // where a line leaving n's centre along (ux, uy) crosses its border, plus a small gap
-      var t = Math.min(ux ? (boxW / 2 + 4) / Math.abs(ux) : Infinity, uy ? (boxH / 2 + 4) / Math.abs(uy) : Infinity);
-      return [n.cx + ux * t, n.cy + uy * t];
+    function aim(e) { // where a line may start inside e: a part's centre, or anywhere well inside a group's frame
+      var m = e.group ? Math.min(24, e.hw / 2, e.hh / 2) : 0, dx = e.group ? e.hw - m : 0, dy = e.group ? e.hh - m : 0;
+      return [e.cx - dx, e.cx + dx, e.cy - dy, e.cy + dy];
+    }
+    function anchors(a, b) { // straight across where the two overlap (a part above a wide group), else centre to nearest point
+      var A = aim(a), B = aim(b), p = [], q = [];
+      [0, 2].forEach(function (i) {
+        var lo = Math.max(A[i], B[i]), hi = Math.min(A[i + 1], B[i + 1]);
+        if (lo <= hi) { p.push((lo + hi) / 2); q.push((lo + hi) / 2); }
+        else { p.push(Math.min(Math.max((B[i] + B[i + 1]) / 2, A[i]), A[i + 1])); q.push(Math.min(Math.max((A[i] + A[i + 1]) / 2, B[i]), B[i + 1])); }
+      });
+      return [p, q];
+    }
+    function exit(e, at, ux, uy) { // where a line leaving point `at` inside e along (ux, uy) crosses e's border, plus a small gap
+      var ox = at[0] - e.cx, oy = at[1] - e.cy;
+      var t = Math.min(ux ? (e.hw + e.gap - ox * Math.sign(ux)) / Math.abs(ux) : Infinity, uy ? (e.hh + e.gap - oy * Math.sign(uy)) / Math.abs(uy) : Infinity);
+      return [at[0] + ux * t, at[1] + uy * t];
     }
     function head(g, tip, ux, uy) {
       var bx = tip[0] - ux * 10, by = tip[1] - uy * 10;
       svg('path', { class: 'dg-head', d: 'M' + pt(tip[0], tip[1]) + 'L' + pt(bx - uy * 5, by + ux * 5) + 'L' + pt(bx + uy * 5, by - ux * 5) + 'Z' }, g);
     }
     links.forEach(function (l) {
-      var dx = l.to.cx - l.from.cx, dy = l.to.cy - l.from.cy, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
-      var p = exit(l.from, ux, uy), q = exit(l.to, -ux, -uy);
+      var ends = anchors(l.from, l.to), P = ends[0], Q = ends[1], side = null;
+      if (l.pair.length === 2) { // two links between the same ends run side by side, one lane each, LANE either side of the centre line
+        var c = anchors(l.pair[0].from, l.pair[0].to), cx = c[1][0] - c[0][0], cy = c[1][1] - c[0][1], cd = Math.hypot(cx, cy) || 1, sgn = l === l.pair[0] ? -1 : 1;
+        side = [-cy / cd * sgn, cx / cd * sgn];
+        P = [P[0] + side[0] * LANE, P[1] + side[1] * LANE];
+        Q = [Q[0] + side[0] * LANE, Q[1] + side[1] * LANE];
+      }
+      var dx = Q[0] - P[0], dy = Q[1] - P[1], d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+      var p = exit(l.from, P, ux, uy), q = exit(l.to, Q, -ux, -uy);
       var s = l.dir === 'both' ? 6 : 0, e = l.dir === 'none' ? 0 : 6; // stop the line under its arrowheads
       l.g = svg('g', { class: 'dg-edge' + (l.dashed ? ' dashed' : '') }, edgeLayer);
       svg('path', { class: 'dg-line', d: 'M' + pt(p[0] + ux * s, p[1] + uy * s) + 'L' + pt(q[0] - ux * e, q[1] - uy * e) }, l.g);
       if (l.dir !== 'none') head(l.g, q, ux, uy);
       if (l.dir === 'both') head(l.g, p, -ux, -uy);
       if (l.label) { // above a level line, beside an upright one, on a slanted one: clear of the arrowheads
-        var mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, level = Math.abs(uy) < 0.3, upright = Math.abs(ux) < 0.3;
-        l.text = svg('text', { class: 'dg-elabel', x: Math.round(upright ? mx + 9 : mx), y: Math.round(level ? my - 8 : my + 4), 'text-anchor': upright ? 'start' : 'middle' }, labelLayer);
+        var mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2, level = Math.abs(uy) < 0.3, upright = Math.abs(ux) < 0.3, x = mx, y = my + 4, anchor = 'middle';
+        if (!side) { x = upright ? mx + 9 : mx; y = level ? my - 8 : my + 4; anchor = upright ? 'start' : 'middle'; }
+        else if (level) y = side[1] < 0 ? my - 8 : my + 16; // a lane's label sits on the lane's outer side, clear of the other lane
+        else if (upright) { x = side[0] > 0 ? mx + 9 : mx - 9; anchor = side[0] > 0 ? 'start' : 'end'; }
+        else { var off = Math.abs(side[0]) * (width(l.label, 12, 650, family) / 2 + 3) + Math.abs(side[1]) * 8 + 3; x = mx + side[0] * off; y = my + side[1] * off + 4; }
+        l.text = svg('text', { class: 'dg-elabel', x: Math.round(x), y: Math.round(y), 'text-anchor': anchor }, labelLayer);
         l.text.textContent = l.label;
       }
     });
+
+    // the frame: the grid plus any label that runs past it (beside a line in the outer column, say), measured as when lit
+    function fit(x1, y1, x2, y2) {
+      if (x1 < 3) X0 = Math.min(X0, Math.floor(x1 - 12));
+      if (x2 > W - 3) W = Math.max(W, Math.ceil(x2 + 12));
+      if (y1 < 3) Y0 = Math.min(Y0, Math.floor(y1 - 12));
+      if (y2 > H - 3) H = Math.max(H, Math.ceil(y2 + 12));
+    }
+    links.forEach(function (l) {
+      if (!l.text) return;
+      var w = width(l.label, 12, 650, family), x = +l.text.getAttribute('x'), y = +l.text.getAttribute('y'), anchor = l.text.getAttribute('text-anchor');
+      var x1 = anchor === 'start' ? x : anchor === 'end' ? x - w : x - w / 2;
+      fit(x1, y - 12, x1 + w, y + 5);
+    });
+    frames.forEach(function (g) { fit(g.x + 12, g.y + 4, g.x + 12 + width(g.label, 12, 650, family), g.y + 22); });
+    W -= X0; H -= Y0;
+    root.setAttribute('viewBox', X0 + ' ' + Y0 + ' ' + W + ' ' + H);
+    root.setAttribute('width', W);
+    root.setAttribute('height', H);
+    root.style.maxWidth = Math.round(W * 1.25) + 'px';    // grows a little to fill a wide page, no further
+    root.style.minWidth = Math.round(W * 0.75) + 'px';    // and shrinks to 3/4 at most: narrow screens scroll sideways instead
 
     list.forEach(function (n) {
       n.g = svg('g', { class: 'dg-node' + (n.kind ? ' ' + n.kind : ''), tabindex: '0', role: 'button', 'aria-pressed': 'false',
@@ -296,12 +382,15 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
     panel.setAttribute('aria-live', 'polite');
     var hint = 'Select a part to see what it does and what it connects to' + (walks.length ? ', or walk through a scenario step by step.' : '.');
 
-    function linkOf(a, b) { return links.filter(function (l) { return (l.from === a && l.to === b) || (l.from === b && l.to === a); })[0]; }
+    function linkOf(a, b) { // the link declared from a to b, else the one from b to a
+      var both = links.filter(function (l) { return (l.from === a && l.to === b) || (l.from === b && l.to === a); });
+      return both.filter(function (l) { return l.from === a; })[0] || both[0];
+    }
     function paint() {
       var litNodes = [], litEdges = [], flows = [];
       if (state.walk) {
         (state.walk.steps[state.step].getAttribute('data-show') || '').split(/\s+/).forEach(function (tok) {
-          var ends = tok.split('>'), a = nodes[ends[0]], b = nodes[ends[1]], l = a && b && linkOf(a, b);
+          var ends = tok.split('>'), a = end(ends[0]), b = end(ends[1]), l = a && b && linkOf(a, b);
           if (a) litNodes.push(a);
           if (b) litNodes.push(b);
           if (l) { litEdges.push(l); flows.push({ l: l, rev: l.from !== a }); }
@@ -320,6 +409,7 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
         n.g.classList.toggle('on', on);
         n.g.setAttribute('aria-pressed', String(on));
       });
+      frames.forEach(function (g) { g.el.classList.toggle('lit', litNodes.indexOf(g) >= 0); }); // a group a lit link ends on
       links.forEach(function (l) {
         var f = flows.filter(function (x) { return x.l === l; })[0], lit = litEdges.indexOf(l) >= 0;
         l.g.classList.toggle('lit', lit);
@@ -332,7 +422,7 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
     function reveal(ns) { // on a narrow screen, scroll the drawing sideways to the parts in play
       if (!ns.length || scroller.scrollWidth <= scroller.clientWidth) return;
       var k = root.getBoundingClientRect().width / W;
-      var x1 = Math.min.apply(null, ns.map(function (n) { return n.x; })) * k, x2 = Math.max.apply(null, ns.map(function (n) { return n.x + boxW; })) * k;
+      var x1 = (Math.min.apply(null, ns.map(function (n) { return n.x; })) - X0) * k, x2 = (Math.max.apply(null, ns.map(function (n) { return n.x + n.w; })) - X0) * k;
       if (x1 < scroller.scrollLeft || x2 > scroller.scrollLeft + scroller.clientWidth) {
         scroller.scrollTo({ left: (x1 + x2 - scroller.clientWidth) / 2, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       }
@@ -355,7 +445,8 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
           n.links.forEach(function (l) {
             var other = l.from === n ? l.to : l.from;
             var li = tag('li', '', ul, (l.dir === 'both' ? '↔' : l.dir === 'none' ? '—' : l.from === n ? '→' : '←') + ' ');
-            button('', li, other.label).addEventListener('click', function () { select(other.id); other.g.focus({ preventScroll: true }); });
+            if (other.group) li.appendChild(document.createTextNode(other.label)); // a group: named, not selectable
+            else button('', li, other.label).addEventListener('click', function () { select(other.id); other.g.focus({ preventScroll: true }); });
             if (l.label) li.appendChild(document.createTextNode(' · ' + l.label));
           });
         }
@@ -422,7 +513,7 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
       ['class', 'style', 'role', 'aria-label'].forEach(function (a) { clone.removeAttribute(a); });
       clone.setAttribute('xmlns', NS);
       var back = document.createElementNS(NS, 'rect');
-      back.setAttribute('width', W); back.setAttribute('height', H); back.setAttribute('fill', bg);
+      back.setAttribute('x', X0); back.setAttribute('y', Y0); back.setAttribute('width', W); back.setAttribute('height', H); back.setAttribute('fill', bg);
       clone.insertBefore(back, clone.firstChild);
       if (cap) { var t = document.createElementNS(NS, 'title'); t.textContent = cap.textContent.trim(); clone.insertBefore(t, clone.firstChild); }
       return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
@@ -483,4 +574,4 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
 - **A static diagram only when asked.** If the user wants a plain picture, hand-draw an inline `<svg>` in a `<figure>` with a `<figcaption>`, `role="img"` and an `aria-label`, themed with the same CSS variables. Never an image file or a screenshot, and never Mermaid or DOT source: nothing renders it offline.
 - **Markdown version.** Draw a small ASCII sketch of the same boxes and arrows in a fenced block, then the parts as a list (**label** (small): detail) and each walkthrough as a numbered list under its title.
 - **One figure, one claim.** A second scenario on the same parts is a second walkthrough, not a second diagram; a different set of parts is a second diagram.
-- **Check it** in the browser: hover and tab across the parts (each lights its links and neighbours); click one (the panel shows its detail and connections, and a connection's name moves to that part); press Esc; play each walkthrough to its end and back with the buttons and the arrow keys (the dash runs the way the step says). Switch theme and accent: boxes, lines and labels follow. At a narrow width the drawing scrolls sideways inside its frame instead of widening the page. Copy image and paste it somewhere; Save PNG and Save SVG and open both: the whole drawing, in the colours on screen, nothing faded, and the page itself unchanged afterwards (a selected part is still selected). Print preview shows the drawing with nothing faded, then the parts and steps as lists. No line runs through a box it doesn't connect to, and no label sits on a box.
+- **Check it** in the browser: hover and tab across the parts (each lights its links and neighbours); click one (the panel shows its detail and connections, and a connection's name moves to that part); press Esc; play each walkthrough to its end and back with the buttons and the arrow keys (the dash runs the way the step says). Switch theme and accent: boxes, lines and labels follow. At a narrow width the drawing scrolls sideways inside its frame instead of widening the page. Copy image and paste it somewhere; Save PNG and Save SVG and open both: the whole drawing, in the colours on screen, nothing faded, and the page itself unchanged afterwards (a selected part is still selected). Print preview shows the drawing with nothing faded, then the parts and steps as lists. No line runs through a box it doesn't connect to, and no label sits on a box or is cut off at the drawing's edge. Two links between a pair run side by side, their labels apart; a link to a group stops at its frame, and the frame lights with it. The console shows no "Diagram" warnings.
