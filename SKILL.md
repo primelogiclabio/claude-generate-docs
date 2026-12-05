@@ -41,6 +41,26 @@ Build the HTML whenever HTML, PDF or Claude artifact was chosen (the PDF is prin
 4. **Decision framework / verdict**, if the doc is a comparison — be concrete about when each option actually wins, not just a feature list. A reader should be able to find themselves in it ("if you have fewer than N servers, do A; past that, B").
 5. **Open questions / limits** — say plainly what isn't decided or what the doc doesn't cover. Don't paper over gaps.
 6. **References** — this section is always included, not optional. Link to the primary sources actually used while researching (official docs, license files, RFCs, vendor pages), plus anything the reader would need to download or install to act on the doc. Group them if there are several categories (e.g. "official docs," "libraries mentioned," "alternatives considered"). If a tool has lookalike/scam/reseller domains that show up in search results, name the real official one explicitly and call out the lookalikes by domain so the reader doesn't land on the wrong site. Every factual claim or comparison point in the doc should trace back to something in this list — don't cite a source in the body and then leave it out of References, and don't put a link in References that nothing in the doc actually relied on.
+7. **Version stamp** — the page ends with one quiet line saying which version of this skill made it and when (see **Version stamp** below).
+
+### Version stamp
+
+This skill changes from release to release, so **every doc records which version made it**: a small footer line at the very end of the page, and a `generator` meta tag in `<head>`. Anyone who finds an old doc can then tell whether it predates a feature or a fix.
+
+- **Read the version from this skill's `.claude-plugin/plugin.json`** (the `version` field; the folder this SKILL.md is in holds it) each time you write a doc. Never write it from memory or copy it from another doc. If the file can't be read, leave the number out ("Generated on 2026-12-05 with generate-docs") rather than guess.
+- **The date is today's local date**, written `YYYY-MM-DD`.
+- **Updating a doc refreshes the stamp** to the version and date of the update, since that's the version whose rules the page now follows.
+- It goes after References, outside `<main>`, in the `<footer>`; print and the PDF keep it, a guide's filled copy keeps it as it was, and an artifact shows it like any page.
+
+```html
+<meta name="generator" content="generate-docs 0.6.2"> <!-- in <head> -->
+...
+<footer class="doc-stamp">Generated on 2026-12-05 with generate-docs 0.6.2</footer> <!-- last thing in .content -->
+```
+
+```css
+.doc-stamp{margin:56px 0 0; padding-top:12px; border-top:1px solid var(--line); font-size:.78rem; color:var(--muted)}
+```
 
 ### Light/dark theme
 
@@ -524,6 +544,7 @@ A guide is a doc the reader follows step by step: a how-to, a setup or install p
 4. **Verify** — how to confirm the whole thing worked.
 5. **Troubleshooting** — the likely failures, each with its symptom and its fix.
 6. **References** — same rules as any doc.
+7. **Version stamp** — same as any doc.
 
 A short background section before Prerequisites is fine when the reader needs context, but keep it brief; the steps are the point.
 
@@ -552,6 +573,7 @@ Before calling it done:
 - If the doc has fill-in fields: type a value and watch every use of it update; press Copy on a block with a value missing and with a malformed one (it should jump to the field, not copy); switch each choice field and check the right blocks show; reload with remembering on (values stay) and off (they're gone); press Reset. Then fill some values and check the share buttons: Copy values gives the `name=value` pairs under a `#` title line; Export values saves a values file; Download filled copy saves a file that opens with those values and only one set of Copy buttons per block; print preview (Save as PDF) shows the values, only the chosen variants and the values table, with no inputs, nav or buttons. Then Reset and import: the exported file fills every field and choice back in, pasting the Copy values list does the same, Undo import puts back what was there, a reload keeps the imported values (with remembering on), and pasting junk says nothing was imported.
 - If the doc has commands with shell tabs: with nothing saved, the tabs start on PowerShell on Windows and bash elsewhere; pick each tab and check every group on the page follows, the page doesn't jump, and the pick survives a reload. Pick Command Prompt and find a group with no cmd version: it shows PowerShell with the note. In a guide, each variant has its own Copy button and tokens fill in. Read each Command Prompt version once more for real cmd syntax (`%NAME%`, `set`, `^`). Print preview shows only the picked shell, labeled; the generated PDF shows every shell under its label.
 - If the doc has a diagram, run the checks in [diagrams.md](diagrams.md): hover, click and keyboard on the parts, every walkthrough end to end, both themes, a narrow width and print preview.
+- The footer stamp names the version in this skill's `plugin.json` and today's date, and the `generator` meta tag matches it.
 - Check the browser console for errors.
 - Confirm there are no external network calls (no CDN `<script src>`, no remote fonts/images) — everything must be inline.
 
@@ -560,6 +582,8 @@ Before calling it done:
 Only when Markdown was chosen. Mirror the HTML's content and heading structure in plain Markdown: same sections, same tables (as Markdown tables), same scenario walkthroughs, same references list. Drop anything that's purely visual/interactive (the theme toggle, the accent swatches, the nav menu, the values bar) — render a diagram as a small ASCII sketch followed by its parts as a list and each walkthrough as a numbered list (see [diagrams.md](diagrams.md)). Give a command that has shell tabs once per shell, each fenced block under its label (*PowerShell*, *Command Prompt*, *bash*) and tagged `powershell`, `bat` or `bash`; where there's no Command Prompt version, say "Command Prompt: run the PowerShell version." The goal is that someone reading only the `.md` file gets the same information, just without the visual polish.
 
 For a doc with fill-in fields, put a **Values used in this guide** table right after Prerequisites (or at the top of a non-guide doc): the placeholder (`<valkey-version>`), what it is, an example, its format, and which steps use it. Commands and output blocks keep the `<name>` placeholders. Steps that depend on a choice field show every variant, each labeled (*Docker*, *Installed package*).
+
+End the file with the same version stamp as the HTML, after References: a `---` line, then `*Generated on 2026-12-05 with generate-docs 0.6.2*` with today's date and the version from `plugin.json`.
 
 ## PDF version
 

@@ -57,8 +57,13 @@ Markdown. The files share one name:
   To share the result itself, **Save as PDF** gives your values and chosen
   commands ready to print or attach, and **Download filled copy** makes a
   new HTML file with your values built in.
+
+  The last line of every doc is a small stamp, such as "Generated on
+  2026-12-05 with generate-docs 0.6.2", so you can tell later which
+  version of the skill made it. The HTML also carries it in a `generator`
+  meta tag.
 - **`topic.md`**: the same content in plain Markdown, for git, a wiki or a
-  chat paste.
+  chat paste, ending with the same stamp.
 - **`topic.pdf`**: a print of the HTML, without the menu and buttons, for
   attaching or printing. Made with headless Edge or Chrome.
 - **Claude artifact**: the same HTML published as a private claude.ai page,
@@ -176,7 +181,8 @@ write-up in a new session. To try the HTML snippets in an artifact, publish a
 test page built from them, open it signed in to claude.ai, then delete it.
 
 When a change reaches users, bump `version` in `.claude-plugin/plugin.json`:
-the marketplace moves its pin to a new commit only when the version changes.
+the marketplace moves its pin to a new commit only when the version changes,
+and it's the version every doc stamps in its footer.
 If the `description` changes, update the marketplace entry in `claude-tools`
 to match.
 
