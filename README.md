@@ -36,6 +36,8 @@ Markdown. The files share one name:
   "A node fails") one hop at a time, with a moving dash showing which way
   each step goes. They follow the theme and accent, scroll sideways on a
   phone, and print as the drawing plus a list of the parts and steps.
+  **Copy image**, **Save PNG** and **Save SVG** give you a copy of the
+  drawing to paste or share.
 
   Guides can have **fill-in fields** for values only you know, such as a
   version, port or host name. You type each value once, in the step that
@@ -44,7 +46,10 @@ Markdown. The files share one name:
   value is missing or in the wrong format. A choice field (Docker or an
   installed package, say) shows only the matching steps. Values are remembered in your
   browser's local storage (not in the file, so they don't travel with it)
-  unless you turn that off, and Reset clears them. Passwords and keys are
+  unless you turn that off, and Reset clears them. Once you enter a value
+  (or copy a command that uses it) it locks, so a later step can't change
+  what earlier steps used; its Edit button unlocks it and says which steps
+  use it. Passwords and keys are
   never fields.
 
   To pass your values to someone with their own copy of the guide (the
