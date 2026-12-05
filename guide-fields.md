@@ -43,7 +43,7 @@ A print-only table of the values goes right after the header, one row per field,
 <table class="print-only values-table">
   <caption>Values used in this copy</caption>
   <tr><th scope="row">Valkey version</th><td><span class="fv" data-field="valkey-version"></span></td></tr>
-  <tr class="choice"><th scope="row">Your system</th><td><span class="fv" data-field="os"></span></td></tr>
+  <tr class="choice"><th scope="row">How you run Valkey</th><td><span class="fv" data-field="install"></span></td></tr>
 </table>
 ```
 
@@ -58,14 +58,14 @@ A text field goes inline, in the step where its value is first needed. `data-fie
 </div>
 ```
 
-A choice field sits before the first step it affects. Mark the likeliest option `selected`; Reset returns to it.
+A choice field sits before the first step it affects. Mark the likeliest option `selected`; Reset returns to it. It's for an option the reader picks (install method, package manager, cloud provider), never for their shell: commands that differ by shell use shell tabs (see SKILL.md).
 
 ```html
 <div class="field">
-  <label for="f-os">Your system</label>
-  <select id="f-os" data-field="os" autocomplete="off">
-    <option value="windows" selected>Windows (PowerShell)</option>
-    <option value="unix">Linux or macOS (bash)</option>
+  <label for="f-install">How you run Valkey</label>
+  <select id="f-install" data-field="install" autocomplete="off">
+    <option value="docker" selected>Docker</option>
+    <option value="package">Installed package</option>
   </select>
 </div>
 ```
@@ -76,11 +76,11 @@ Every later use of a value is a token, in prose or inside code:
 <pre><code>docker run -d --name valkey -p <span class="fv" data-field="valkey-port"></span>:6379 valkey/valkey:<span class="fv" data-field="valkey-version"></span></code></pre>
 ```
 
-A block that only applies to some choices gets `data-when="field=value"` (several values: `data-when="os=unix,wsl"`) and a `data-label` naming the variant. Put it on a block element: a `<pre>`, `<p>`, `<div>` or `<li>`. On screen only the chosen variant shows; a blank print (nothing filled in, such as the PDF the skill generates) shows every variant under its label.
+A block that only applies to some choices gets `data-when="field=value"` (several values: `data-when="install=package,source"`) and a `data-label` naming the variant. Put it on a block element: a `<pre>`, `<p>`, `<div>` or `<li>`. On screen only the chosen variant shows; a blank print (nothing filled in, such as the PDF the skill generates) shows every variant under its label.
 
 ```html
-<pre data-when="os=windows" data-label="Windows (PowerShell)"><code>...PowerShell version...</code></pre>
-<pre data-when="os=unix" data-label="Linux or macOS (bash)"><code>...bash version...</code></pre>
+<pre data-when="install=docker" data-label="Docker"><code>docker restart valkey</code></pre>
+<pre data-when="install=package" data-label="Installed package"><code>sudo systemctl restart valkey</code></pre>
 ```
 
 An output block assembles values into paste-ready text:

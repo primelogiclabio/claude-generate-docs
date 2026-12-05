@@ -229,6 +229,110 @@ document.querySelectorAll('main table:not(.values-table)').forEach(function (tab
 
 Put it in the same `<script data-doc>` as the nav code, or one of its own near the end of `<body>`, before a guide's fields script (which stays last). It only adds and removes classes, so it leaves the page's markup as it was.
 
+### Commands in more than one shell
+
+**When a command is written differently in different shells, give it for each shell the reader might use**, as tabs over the code: **PowerShell** and **Command Prompt** for Windows, **bash** for Linux and macOS. Picking a tab switches every command on the page to that shell, and the pick is remembered, across docs too. With nothing picked yet, Windows readers start on PowerShell and everyone else on bash.
+
+- **Write the Command Prompt version whenever the step can be done there**, in real cmd syntax: `set NAME=value`, `%NAME%`, `%USERPROFILE%`, `^` to continue a line, `mkdir`, `copy`, `curl.exe`, `tar`, `certutil -hashfile`. Leave it out when the step needs PowerShell (a cmdlet with no cmd counterpart, such as `Test-NetConnection`; object pipelines; here-strings); a Command Prompt reader then sees the PowerShell version with a note saying to run that one in PowerShell.
+- **A command that's the same in every shell** (`git clone …`, `docker ps`) stays one plain `<pre>`, with no tabs.
+- **A step for one platform only** (a registry change, a systemd unit) gives just that platform's shells, and the prose says so.
+- Fill-in tokens work inside every variant, and a guide's Copy button sits on each one.
+- Use shell tabs, never a choice field, for commands that differ only by shell; choice fields are for other options (see **Guides and fill-in fields**).
+
+```html
+<div class="shells">
+<pre data-shell="powershell"><code>New-Item -ItemType Directory -Force "$HOME\valkey-data" | Out-Null
+docker run -d --name valkey -v "$HOME\valkey-data:/data" -p 6379:6379 valkey/valkey:8.1.1</code></pre>
+<pre data-shell="cmd"><code>mkdir "%USERPROFILE%\valkey-data"
+docker run -d --name valkey -v "%USERPROFILE%\valkey-data:/data" -p 6379:6379 valkey/valkey:8.1.1</code></pre>
+<pre data-shell="bash"><code>mkdir -p ~/valkey-data
+docker run -d --name valkey -v ~/valkey-data:/data -p 6379:6379 valkey/valkey:8.1.1</code></pre>
+</div>
+```
+
+```css
+.shells{margin:12px 0 16px}
+.shells pre{margin-top:0}
+.shell-tabs{display:flex; flex-wrap:wrap; gap:4px; margin:0 0 6px}
+.shell-tabs button{font:inherit; font-size:.8rem; padding:3px 12px; border-radius:999px; border:1px solid var(--line-strong); background:var(--surface); color:var(--muted); cursor:pointer}
+.shell-tabs button:hover{color:var(--fg)}
+.shell-tabs button[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:var(--bg)}
+.shell-note{margin:0 0 6px; font-size:.85rem; color:var(--muted)}
+.shell-off{display:none !important}
+@media print{
+  .shell-tabs, .shell-note{display:none !important}
+  html:not(.shell-picked) .shells .shell-off{display:block !important} /* nothing picked (such as the generated PDF): every shell */
+  .shells pre[data-shell]::before{display:block; margin:0 0 6px; font-family:system-ui, sans-serif; font-weight:650; font-size:.8rem}
+  .shells pre[data-shell="powershell"]::before{content:"PowerShell"}
+  .shells pre[data-shell="cmd"]::before{content:"Command Prompt"}
+  .shells pre[data-shell="bash"]::before{content:"bash"}
+}
+```
+
+```js
+// commands in more than one shell: tabs over each group, one pick for every command, remembered across docs
+(function () {
+  var SHELL_KEY = 'generate-docs-shell', NAMES = { powershell: 'PowerShell', cmd: 'Command Prompt', bash: 'bash' };
+  var groups = Array.prototype.slice.call(document.querySelectorAll('.shells'));
+  if (!groups.length) return;
+  var picked = null;
+  try { picked = localStorage.getItem(SHELL_KEY); } catch (e) {}
+  if (!NAMES[picked]) picked = null;
+  var platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
+  var chosen = picked || (/win/i.test(platform) ? 'powershell' : 'bash');
+
+  function variants(g) { // a guide's fields script wraps each <pre> with its Copy button: hide the wrapper with it
+    return Array.prototype.filter.call(g.querySelectorAll('pre[data-shell]'), function (pre) { return NAMES[pre.getAttribute('data-shell')]; })
+      .map(function (pre) { return { shell: pre.getAttribute('data-shell'), el: pre.closest('.code') || pre }; });
+  }
+  function apply() {
+    groups.forEach(function (g) {
+      var vs = variants(g), has = function (s) { return vs.some(function (v) { return v.shell === s; }); };
+      if (!vs.length) return;
+      // the picked shell, else the other Windows shell (Command Prompt readers get PowerShell), else the first one given
+      var shown = has(chosen) ? chosen : chosen === 'cmd' && has('powershell') ? 'powershell' : chosen === 'powershell' && has('cmd') ? 'cmd' : vs[0].shell;
+      vs.forEach(function (v) { v.el.classList.toggle('shell-off', v.shell !== shown); });
+      g.querySelectorAll('.shell-tabs button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-for') === shown)); });
+      var note = g.querySelector('.shell-note');
+      note.textContent = shown === chosen ? '' : 'No ' + NAMES[chosen] + ' version of this one: run it in ' + NAMES[shown] + '.';
+      note.hidden = shown === chosen;
+    });
+    document.documentElement.classList.toggle('shell-picked', !!picked); // a print shows the picked shell, or every shell if none was picked
+  }
+  function init() { // runs after every script, so a guide's filled copy is saved without the tabs
+    groups.forEach(function (g) {
+      var vs = variants(g);
+      if (!vs.length || g.querySelector(':scope > .shell-tabs')) return;
+      var bar = document.createElement('div'), note = document.createElement('p');
+      bar.className = 'shell-tabs';
+      bar.setAttribute('role', 'group');
+      bar.setAttribute('aria-label', 'Shell');
+      note.className = 'shell-note';
+      vs.forEach(function (v) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = NAMES[v.shell];
+        b.setAttribute('data-for', v.shell);
+        b.addEventListener('click', function () {
+          var y = b.getBoundingClientRect().top;
+          chosen = picked = v.shell;
+          try { localStorage.setItem(SHELL_KEY, v.shell); } catch (e) {}
+          apply();
+          window.scrollBy(0, b.getBoundingClientRect().top - y); // blocks above may change height: keep the pressed tab still
+        });
+        bar.appendChild(b);
+      });
+      g.insertBefore(note, g.firstChild);
+      g.insertBefore(bar, note);
+    });
+    apply();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+```
+
+Put it in a `<script data-doc>` near the end of `<body>`; it waits until every script has run, so it works with a guide's Copy buttons wherever it sits. The pick's key is shared by every doc on purpose: a reader's shell is the same from one doc to the next.
+
 ### Jump-to-section menu
 
 Every doc gets a navigation menu linking to each major section. This is what "context menu" or "nav menu" requests are almost always asking for, as distinct from a literal right-click menu — check with the user once if a request is ambiguous, but default to this reading.
@@ -414,12 +518,12 @@ A short background section before Prerequisites is fine when the reader needs co
 - **One field per value, at first use.** The input sits inline in the step where the value is first needed, with a label and a realistic example as its placeholder. Every later use is a highlighted token that shows the value (or `<name>` until it's filled in) and jumps back to the field when clicked.
 - **Copy buttons on every code block** copy the filled-in text. If a block uses a value that's missing or fails its format check, the button sends the reader to that field instead of copying.
 - **Format checks** where a value has a known shape (a version like 1.2.3, a port, a ticket key like OPS-123): a `pattern` plus a one-line hint, shown next to the field when the entry doesn't match.
-- **Choice fields** when commands differ by platform or option (OS, shell, package manager): a `<select>` placed before the first step it affects, preset to the likeliest option for this reader, with each variant block marked `data-when`. A difference one sentence can cover doesn't need a choice field.
+- **Choice fields** when steps differ by an option the reader picks, other than their shell (install method, package manager, cloud provider, edition): a `<select>` placed before the first step it affects, preset to the likeliest option for this reader, with each variant block marked `data-when`. A difference one sentence can cover doesn't need a choice field. Commands that differ only by shell use shell tabs (**Commands in more than one shell**), not a choice field.
 - **Output blocks** when the reader has to hand details to someone or something else (a ticket note, a config file, a message to ops): one block that assembles the values into paste-ready text, with its own Copy button.
 - **Sharing the values.** Values live in each reader's own browser, so the values bar carries them between people: **Export values** saves a small values file, and **Import values** loads one (chosen, dropped or pasted) into the reader's own copy of the doc, where it's remembered like values they typed, with an Undo. **Copy values** gives plain-text `name=value` pairs, one per field, for a ticket, chat or config file, which Import also accepts.
 - **Sharing the result.** **Save as PDF** prints the guide with the reader's values and chosen variants filled in, and **Download filled copy** makes a new `.html` file with the values built in. Every doc with fields gets all five buttons.
 - **Remembering is the reader's choice.** Values are saved in the browser for that doc by default. A "Remember my values on this device" checkbox turns that off (and deletes what was saved), and a Reset button clears everything.
-- **Never make a field for a secret.** Passwords, tokens, API keys and private keys must not be typed into the page, saved, or copied by it. Have the command read an environment variable the reader sets in their own shell (`$env:PGPASSWORD`, `"$PGPASSWORD"`), or leave a plain placeholder they replace after pasting, and say which.
+- **Never make a field for a secret.** Passwords, tokens, API keys and private keys must not be typed into the page, saved, or copied by it. Have the command read an environment variable the reader sets in their own shell (`$env:PGPASSWORD`, `%PGPASSWORD%`, `"$PGPASSWORD"`), or leave a plain placeholder they replace after pasting, and say which.
 - **No field for a value the author already knows.** Just write it.
 
 ### Verify before delivering
@@ -432,15 +536,16 @@ Before calling it done:
 - Skim the page: every section opens with its banner, parts stand out in the accent colour with a rule under them, and card titles don't look like parts. Check this in light, dark and print preview.
 - Check the nav at a wide width (the left pane is visible without clicking anything and stays put while the page scrolls) and at a narrow width (it becomes the top bar, the "Sections" button opens and closes the list, and a jumped-to heading isn't hidden under the bar). In both, links work and the current-section highlight updates on scroll; clicking a short section's link or the last one marks that link, not the next one. If the nav lists parts, scroll through a multi-part section: the part highlight follows, the section link stays marked, and with `collapse-subs` only that section's parts are open. With `collapse-subs`, every section with parts shows a chevron (and none without): pressing it on another section opens its parts without the page moving, the section stays open as you scroll elsewhere, pressing it again closes it, and closing the section you're in hides its parts until you leave and come back. Try it in the narrow drop-down too: the list stays open.
 - If the doc has fill-in fields: type a value and watch every use of it update; press Copy on a block with a value missing and with a malformed one (it should jump to the field, not copy); switch each choice field and check the right blocks show; reload with remembering on (values stay) and off (they're gone); press Reset. Then fill some values and check the share buttons: Copy values gives the `name=value` pairs under a `#` title line; Export values saves a values file; Download filled copy saves a file that opens with those values and only one set of Copy buttons per block; print preview (Save as PDF) shows the values, only the chosen variants and the values table, with no inputs, nav or buttons. Then Reset and import: the exported file fills every field and choice back in, pasting the Copy values list does the same, Undo import puts back what was there, a reload keeps the imported values (with remembering on), and pasting junk says nothing was imported.
+- If the doc has commands with shell tabs: with nothing saved, the tabs start on PowerShell on Windows and bash elsewhere; pick each tab and check every group on the page follows, the page doesn't jump, and the pick survives a reload. Pick Command Prompt and find a group with no cmd version: it shows PowerShell with the note. In a guide, each variant has its own Copy button and tokens fill in. Read each Command Prompt version once more for real cmd syntax (`%NAME%`, `set`, `^`). Print preview shows only the picked shell, labeled; the generated PDF shows every shell under its label.
 - If the doc has a diagram, run the checks in [diagrams.md](diagrams.md): hover, click and keyboard on the parts, every walkthrough end to end, both themes, a narrow width and print preview.
 - Check the browser console for errors.
 - Confirm there are no external network calls (no CDN `<script src>`, no remote fonts/images) — everything must be inline.
 
 ## Markdown version
 
-Only when Markdown was chosen. Mirror the HTML's content and heading structure in plain Markdown: same sections, same tables (as Markdown tables), same scenario walkthroughs, same references list. Drop anything that's purely visual/interactive (the theme toggle, the accent swatches, the nav menu, the values bar) — render a diagram as a small ASCII sketch followed by its parts as a list and each walkthrough as a numbered list (see [diagrams.md](diagrams.md)). The goal is that someone reading only the `.md` file gets the same information, just without the visual polish.
+Only when Markdown was chosen. Mirror the HTML's content and heading structure in plain Markdown: same sections, same tables (as Markdown tables), same scenario walkthroughs, same references list. Drop anything that's purely visual/interactive (the theme toggle, the accent swatches, the nav menu, the values bar) — render a diagram as a small ASCII sketch followed by its parts as a list and each walkthrough as a numbered list (see [diagrams.md](diagrams.md)). Give a command that has shell tabs once per shell, each fenced block under its label (*PowerShell*, *Command Prompt*, *bash*) and tagged `powershell`, `bat` or `bash`; where there's no Command Prompt version, say "Command Prompt: run the PowerShell version." The goal is that someone reading only the `.md` file gets the same information, just without the visual polish.
 
-For a doc with fill-in fields, put a **Values used in this guide** table right after Prerequisites (or at the top of a non-guide doc): the placeholder (`<valkey-version>`), what it is, an example, its format, and which steps use it. Commands and output blocks keep the `<name>` placeholders. Steps that depend on a choice field show every variant, each labeled (*Windows (PowerShell)*, *Linux or macOS (bash)*).
+For a doc with fill-in fields, put a **Values used in this guide** table right after Prerequisites (or at the top of a non-guide doc): the placeholder (`<valkey-version>`), what it is, an example, its format, and which steps use it. Commands and output blocks keep the `<name>` placeholders. Steps that depend on a choice field show every variant, each labeled (*Docker*, *Installed package*).
 
 ## PDF version
 

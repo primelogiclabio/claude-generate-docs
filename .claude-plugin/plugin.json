@@ -1,6 +1,6 @@
 {
   "name": "generate-docs",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "license": "MIT",
   "author": { "name": "prime" },
   "description": "Skill: generate project or research documentation, or step-by-step guides with fill-in fields, as self-contained HTML, Markdown, PDF or a Claude artifact (system/light/dark theme, a choice of accent colours, jump-to-section menu, interactive diagrams, filled-in values to export, import and share, no network calls)",
