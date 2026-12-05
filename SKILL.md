@@ -35,7 +35,7 @@ Build the HTML whenever HTML, PDF or Claude artifact was chosen (the PDF is prin
 1. **Header** — title, one-line description, maybe a short stats row if there are a few headline numbers worth surfacing immediately.
 2. **Why this / the problem** — a short plain-language framing before diving into mechanics. If there's a real-world analogy that helps (e.g. "think of the broker as the front desk for a building with many tenant companies"), use it.
 3. **Core explainer section(s)** — the main content: what the thing is, how it works, comparisons. Prefer:
-   - **Real `<table>` markup** for comparisons, not prose trying to do a table's job.
+   - **Real `<table>` markup** for comparisons, not prose trying to do a table's job, with the row and column highlight from **Tables** below.
    - **Interactive diagrams** for architecture and flow, by default. You list the parts, the labeled links between them and any walkthroughs; the page draws the picture and lets the reader hover or click a part to light up what it talks to and read what it does, and step through a scenario hop by hop. Read [diagrams.md](diagrams.md) for the markup, CSS and JS before drawing one. Draw a static inline SVG only if the user asks for one; never paste in a screenshot or an image that won't theme or scale.
    - **Scenario walkthroughs** ("what happens when X fails," "one request step by step") when tracing a concrete path through the system clarifies it better than describing it abstractly. When the path runs through a diagram, make it one of the diagram's walkthroughs, and keep the prose for the why.
 4. **Decision framework / verdict**, if the doc is a comparison — be concrete about when each option actually wins, not just a feature list. A reader should be able to find themselves in it ("if you have fewer than N servers, do A; past that, B").
@@ -160,6 +160,74 @@ main h2 + h3{margin-top:20px} /* a part right under its banner */
 ```
 
 Titles inside cards, panels or grid cells are labels, not parts of the page outline: give them their own quieter style (`.card h3{color:var(--fg); border:0; padding:0; margin:0 0 6px}`), so a grid of cards doesn't look like a run of parts. Keep the banner off the `<h1>` title and the header.
+
+### Tables
+
+**Every table lights up where the reader is pointing**, so a long row or a tall column in a comparison is easy to follow. Hovering a cell tints its row and its column, the cell itself a little stronger, and the row's and column's header cells turn the accent colour: the reader sees at a glance which option and which criterion the cell belongs to. Hovering a column header lights the whole column (follow one option down), and a row header the whole row. Clicking or tapping a cell pins that highlight, with an outline, so it stays while the reader scrolls or reads on a touch screen; clicking it again, or anywhere outside the table, lets it go. Tables of two columns only light rows.
+
+Mark tables up so the headers are real: column headers as `<th scope="col">` in a `<thead>`, and the first cell of each row as `<th scope="row">`. In a comparison, put the options in columns and the criteria in rows, so "follow one option down" is a column. A divider row that spans the whole table (`<td colspan="4">`) is fine: it lights with its row, never with a column.
+
+```css
+/* screen only: the tint is an inset shadow over the cell's own background, so striped rows keep their stripes and no background rule can hide it */
+@media screen{
+  main table .hl-row, main table .hl-col{--hl:color-mix(in srgb, var(--accent) 9%, transparent); box-shadow:inset 0 0 0 100vmax var(--hl)}
+  main table .hl-cross{--hl:color-mix(in srgb, var(--accent) 20%, transparent)}
+  [data-theme="dark"] main table .hl-row, [data-theme="dark"] main table .hl-col{--hl:color-mix(in srgb, var(--accent) 14%, transparent)}
+  [data-theme="dark"] main table .hl-cross{--hl:color-mix(in srgb, var(--accent) 28%, transparent)}
+  main table th.hl-row, main table th.hl-col{color:var(--accent)}
+  main table.hl-pinned .hl-cross{outline:2px solid var(--accent); outline-offset:-2px}
+}
+```
+
+```js
+// row and column highlight: hover a cell, or click/tap it to pin, to light its row and column
+document.querySelectorAll('main table:not(.values-table)').forEach(function (table) {
+  var grid = [], pos = new Map(), cols = 0, pinned = null, touch = false;
+  // where each cell sits, so colspan and rowspan cells land in the right columns
+  Array.prototype.forEach.call(table.rows, function (tr, r) {
+    grid[r] = grid[r] || [];
+    var c = 0;
+    Array.prototype.forEach.call(tr.cells, function (cell) {
+      while (grid[r][c]) c++;
+      pos.set(cell, { row: r, col: c });
+      for (var i = 0; i < cell.rowSpan; i++) for (var j = 0; j < cell.colSpan; j++) (grid[r + i] = grid[r + i] || [])[c + j] = cell;
+      c += cell.colSpan;
+    });
+    cols = Math.max(cols, c);
+  });
+  function clear() {
+    table.querySelectorAll('.hl-row, .hl-col, .hl-cross').forEach(function (c) { c.classList.remove('hl-row', 'hl-col', 'hl-cross'); });
+  }
+  function light(cell) {
+    clear();
+    if (!cell) return;
+    var p = pos.get(cell), inHead = !!cell.closest('thead'), rowHead = cell.tagName === 'TH' && !inHead;
+    if (!inHead) (grid[p.row] || []).forEach(function (c) { c.classList.add('hl-row'); });
+    if (cols >= 3 && !rowHead && cell.colSpan < cols) grid.forEach(function (row) { var c = row[p.col]; if (c && c.colSpan < cols) c.classList.add('hl-col'); });
+    cell.classList.add('hl-cross');
+  }
+  clear(); // a guide's filled copy may have been saved with a table lit
+  table.classList.remove('hl-pinned');
+  table.addEventListener('pointerdown', function (e) { touch = e.pointerType === 'touch'; });
+  table.addEventListener('pointerover', function (e) {
+    var cell = e.target.closest('td, th');
+    if (!pinned && e.pointerType !== 'touch' && pos.has(cell)) light(cell);
+  });
+  table.addEventListener('pointerleave', function () { if (!pinned) clear(); });
+  table.addEventListener('click', function (e) {
+    var cell = e.target.closest('td, th');
+    if (!pos.has(cell) || e.target.closest('a, button, input, select, textarea, summary') || String(getSelection())) return; // links work, and selecting text doesn't pin
+    pinned = pinned === cell ? null : cell;
+    table.classList.toggle('hl-pinned', !!pinned);
+    light(pinned || (touch ? null : cell)); // unpinned with a mouse: back to plain hover
+  });
+  document.addEventListener('click', function (e) {
+    if (pinned && !table.contains(e.target)) { pinned = null; table.classList.remove('hl-pinned'); clear(); }
+  });
+});
+```
+
+Put it in the same `<script data-doc>` as the nav code, or one of its own near the end of `<body>`, before a guide's fields script (which stays last). It only adds and removes classes, so it leaves the page's markup as it was.
 
 ### Jump-to-section menu
 
@@ -360,6 +428,7 @@ Before calling it done:
 - Open the file in a real browser (the built-in browser pane, or Claude in Chrome) — don't just eyeball the source.
 - Check both light and dark mode actually render correctly. With nothing saved, the page should match the system setting (emulate it with the pane's `colorScheme` option if available); the toggle should cycle System → Light → Dark, and a Light/Dark choice should survive a reload while System should not leave a saved key.
 - Click each accent swatch in light and in dark mode: links, the nav mark and every accent tint change with it, and the pressed swatch is ringed. A pick should survive a reload, and picking the default again should leave no saved key. Print preview should use the light value of the picked accent.
+- Hover across each table: the row and column light (just the row in a two-column table), the cell a little stronger, and their header cells turn the accent colour; a column header lights its column, a row header its row, a full-width divider row never lights as a column. Click a cell to pin it (outlined), click it again or outside the table to let go, and check a link in a cell still just opens. Print preview shows no tint.
 - Skim the page: every section opens with its banner, parts stand out in the accent colour with a rule under them, and card titles don't look like parts. Check this in light, dark and print preview.
 - Check the nav at a wide width (the left pane is visible without clicking anything and stays put while the page scrolls) and at a narrow width (it becomes the top bar, the "Sections" button opens and closes the list, and a jumped-to heading isn't hidden under the bar). In both, links work and the current-section highlight updates on scroll; clicking a short section's link or the last one marks that link, not the next one. If the nav lists parts, scroll through a multi-part section: the part highlight follows, the section link stays marked, and with `collapse-subs` only that section's parts are open. With `collapse-subs`, every section with parts shows a chevron (and none without): pressing it on another section opens its parts without the page moving, the section stays open as you scroll elsewhere, pressing it again closes it, and closing the section you're in hides its parts until you leave and come back. Try it in the narrow drop-down too: the list stays open.
 - If the doc has fill-in fields: type a value and watch every use of it update; press Copy on a block with a value missing and with a malformed one (it should jump to the field, not copy); switch each choice field and check the right blocks show; reload with remembering on (values stay) and off (they're gone); press Reset. Then fill some values and check the share buttons: Copy values gives the `Label: value` list; Export values saves a values file; Download filled copy saves a file that opens with those values and only one set of Copy buttons per block; print preview (Save as PDF) shows the values, only the chosen variants and the values table, with no inputs, nav or buttons. Then Reset and import: the exported file fills every field and choice back in, pasting the Copy values list does the same, Undo import puts back what was there, a reload keeps the imported values (with remembering on), and pasting junk says nothing was imported.
