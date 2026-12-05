@@ -340,6 +340,7 @@ Every doc gets a navigation menu linking to each major section. This is what "co
 - **Wide screens (≥ 1024px): a left pane, always open.** The page is a two-column grid: a sticky section list on the left, the doc on the right. Desktop readers have the width, so don't hide the sections behind a button — a collapsed floating button in a corner is the wrong default here.
 - **Narrow screens (< 1024px): the same list collapses** into a sticky bar at the top with a "Sections" button that drops the list down. It's one `<nav>` restyled by a media query, not two copies of the list.
 - **Highlight where the reader is** as they scroll: the section in view, and the part in view when the nav lists parts (below). After a click on a link, mark that link until the reader scrolls on their own, even when the section is too short or too near the end of the page to reach the top. Keep the highlighted link visible if the pane has to scroll.
+- **The doc's title heads the menu**, as a link back to the top of the page: in the wide pane above the section list (up to three lines, then cut off with "…"), and in the narrow bar beside the "Sections" button (one line, cut off with "…"). It keeps the reader oriented once the header has scrolled away. Use the same words as the `<h1>`, shortened if they run long. The `<nav>` keeps `aria-label="On this page"`, so screen readers still hear what the list is.
 - **One nav only.** Don't also put a row of section links in the header; the pane replaces it.
 
 #### Subheadings in the nav
@@ -359,7 +360,7 @@ A starting point that meets all of this (adapt the colors to the page's own vari
 <div class="layout">
   <nav class="sidenav" id="sidenav" aria-label="On this page"> <!-- add class "collapse-subs" past ~25 links -->
     <button type="button" class="sidenav-btn" aria-expanded="false" aria-controls="sidenav-list">Sections</button>
-    <p class="sidenav-title">On this page</p>
+    <a class="sidenav-title" href="#top">Valkey and Postgres setup</a> <!-- the doc's title; #top is the top of the page -->
     <ol id="sidenav-list">
       <li><a href="#problem">The problem</a></li>
       <li><a href="#interfaces">Interfaces</a>
@@ -395,8 +396,9 @@ A starting point that meets all of this (adapt the colors to the page's own vari
 .sub-toggle[aria-expanded="true"]::before{margin:-3px 0 0; transform:rotate(45deg)} /* pointing down */
 @media (prefers-reduced-motion:reduce){ .sub-toggle::before{transition:none} }
 /* narrow: sticky top bar + drop-down */
-.sidenav{position:sticky; top:0; z-index:20; margin:-32px -16px 24px; padding:8px 16px; background:var(--bg); border-bottom:1px solid var(--line)}
-.sidenav-title{display:none}
+.sidenav{position:sticky; top:0; z-index:20; display:flex; align-items:center; gap:12px; margin:-32px -16px 24px; padding:8px 16px; background:var(--bg); border-bottom:1px solid var(--line)}
+.sidenav .sidenav-title{flex:1; min-width:0; padding:0; border:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-weight:650; font-size:.95rem; line-height:1.3; color:var(--fg)} /* .sidenav .sidenav-title outranks .sidenav a */
+.sidenav .sidenav-title:hover{color:var(--accent)}
 .sidenav-btn{font:inherit; font-size:.9rem; font-weight:650; padding:6px 14px; border-radius:999px; border:1px solid var(--line-strong); background:var(--surface); color:var(--fg); cursor:pointer}
 .sidenav > ol{display:none; position:absolute; left:16px; right:16px; top:100%; max-height:70vh; overflow:auto; padding:8px; background:var(--surface); border:1px solid var(--line-strong); border-radius:12px; box-shadow:0 8px 24px var(--shadow)}
 .sidenav.open > ol{display:block}
@@ -405,10 +407,10 @@ main [id]{scroll-margin-top:64px}
 @media (min-width:1024px){
   .layout{display:grid; grid-template-columns:220px minmax(0, 1fr); gap:48px; max-width:1320px; margin:0 auto}
   .content{min-width:0; margin:0} /* no auto margins: they size the column to its widest table and the page scrolls sideways */
-  .sidenav{top:32px; align-self:start; max-height:calc(100vh - 64px); overflow-y:auto; margin:0; padding:0; background:none; border:0}
+  .sidenav{display:block; top:32px; align-self:start; max-height:calc(100vh - 64px); overflow-y:auto; margin:0; padding:0; background:none; border:0}
   .sidenav-btn{display:none}
   .sub-toggle{width:24px; height:24px; margin-top:3px}
-  .sidenav-title{display:block; margin:0 0 8px 14px; font-size:.75rem; letter-spacing:.08em; text-transform:uppercase; color:var(--muted)}
+  .sidenav .sidenav-title{display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; white-space:normal; margin:0 0 12px 14px}
   .sidenav > ol{display:block; position:static; max-height:none; overflow:visible; padding:0; background:none; border:0; border-left:1px solid var(--line); border-radius:0; box-shadow:none}
   .sidenav a{margin-left:-1px}
   main [id]{scroll-margin-top:16px}
@@ -426,7 +428,7 @@ nav.addEventListener('click', function (e) { if (e.target.closest('a')) setOpen(
 document.addEventListener('click', function (e) { if (!nav.contains(e.target)) setOpen(false); });
 document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && nav.classList.contains('open')) { setOpen(false); navBtn.focus(); } });
 
-var links = Array.prototype.slice.call(nav.querySelectorAll('a'));
+var links = Array.prototype.slice.call(nav.querySelectorAll('ol a')); // the section links, not the title
 var ids = links.map(function (a) { return a.getAttribute('href').slice(1); });
 var targets = ids.map(function (id) { return document.getElementById(id); });
 
@@ -534,7 +536,7 @@ Before calling it done:
 - Click each accent swatch in light and in dark mode: links, the nav mark and every accent tint change with it, and the pressed swatch is ringed. A pick should survive a reload, and picking the default again should leave no saved key. Print preview should use the light value of the picked accent.
 - Hover across each table: the row and column light, the cell a little stronger, and their header cells turn the accent colour; a column header lights its column, a row header its row, a full-width divider row never lights as a column. Click a cell to pin it (outlined), click it again or outside the table to let go, and check a link in a cell still just opens. Print preview shows no tint.
 - Skim the page: every section opens with its banner, parts stand out in the accent colour with a rule under them, and card titles don't look like parts. Check this in light, dark and print preview.
-- Check the nav at a wide width (the left pane is visible without clicking anything and stays put while the page scrolls) and at a narrow width (it becomes the top bar, the "Sections" button opens and closes the list, and a jumped-to heading isn't hidden under the bar). In both, links work and the current-section highlight updates on scroll; clicking a short section's link or the last one marks that link, not the next one. If the nav lists parts, scroll through a multi-part section: the part highlight follows, the section link stays marked, and with `collapse-subs` only that section's parts are open. With `collapse-subs`, every section with parts shows a chevron (and none without): pressing it on another section opens its parts without the page moving, the section stays open as you scroll elsewhere, pressing it again closes it, and closing the section you're in hides its parts until you leave and come back. Try it in the narrow drop-down too: the list stays open.
+- Check the nav at a wide width (the left pane is visible without clicking anything and stays put while the page scrolls) and at a narrow width (it becomes the top bar, the "Sections" button opens and closes the list, and a jumped-to heading isn't hidden under the bar). In both, the doc's title heads the menu, a long one is cut off with "…" instead of pushing anything aside, and clicking it goes back to the top. In both, links work and the current-section highlight updates on scroll; clicking a short section's link or the last one marks that link, not the next one. If the nav lists parts, scroll through a multi-part section: the part highlight follows, the section link stays marked, and with `collapse-subs` only that section's parts are open. With `collapse-subs`, every section with parts shows a chevron (and none without): pressing it on another section opens its parts without the page moving, the section stays open as you scroll elsewhere, pressing it again closes it, and closing the section you're in hides its parts until you leave and come back. Try it in the narrow drop-down too: the list stays open.
 - If the doc has fill-in fields: type a value and watch every use of it update; press Copy on a block with a value missing and with a malformed one (it should jump to the field, not copy); switch each choice field and check the right blocks show; reload with remembering on (values stay) and off (they're gone); press Reset. Then fill some values and check the share buttons: Copy values gives the `name=value` pairs under a `#` title line; Export values saves a values file; Download filled copy saves a file that opens with those values and only one set of Copy buttons per block; print preview (Save as PDF) shows the values, only the chosen variants and the values table, with no inputs, nav or buttons. Then Reset and import: the exported file fills every field and choice back in, pasting the Copy values list does the same, Undo import puts back what was there, a reload keeps the imported values (with remembering on), and pasting junk says nothing was imported.
 - If the doc has commands with shell tabs: with nothing saved, the tabs start on PowerShell on Windows and bash elsewhere; pick each tab and check every group on the page follows, the page doesn't jump, and the pick survives a reload. Pick Command Prompt and find a group with no cmd version: it shows PowerShell with the note. In a guide, each variant has its own Copy button and tokens fill in. Read each Command Prompt version once more for real cmd syntax (`%NAME%`, `set`, `^`). Print preview shows only the picked shell, labeled; the generated PDF shows every shell under its label.
 - If the doc has a diagram, run the checks in [diagrams.md](diagrams.md): hover, click and keyboard on the parts, every walkthrough end to end, both themes, a narrow width and print preview.
