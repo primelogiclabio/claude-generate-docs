@@ -37,6 +37,8 @@ The values bar goes once, in the header: the remember/reset control, export and 
 
 The same page works as a published Claude artifact, where the frame refuses printing and direct downloads: the script hides **Save as PDF** there, and **Export values** and **Download filled copy** go through the artifact's `downloads` capability (the viewer confirms each save). Declare that capability when publishing (see SKILL.md); if it's missing, those two buttons hide themselves and **Copy values** plus **Import values** still pass values along. Choosing, dropping and pasting a file all work inside an artifact, so Import needs no capability.
 
+**Values lock once they're entered**, so a guide can be followed with confidence: a value that earlier steps used can't change by accident later on. A field locks when the reader leaves it with a good value (or picks a choice), when a value is imported, and when a Copy button copies a block that uses it (along with the choice that picked that block). A locked value reads as plain text with "· locked" after its label, and clicking its token later in the guide brings the reader to it without opening it. Its **Edit** button unlocks it and says which steps use the value, so the reader knows what to redo; leaving the field locks it again. A field that has a good value but isn't locked yet shows a **Lock** button. **Reset values** unlocks everything, Import leaves locked values alone (and says how many it kept), Undo import restores the locks as they were, and a **Download filled copy** opens with the same values locked. The script adds the buttons; the field markup needs nothing extra.
+
 A print-only table of the values goes right after the header, one row per field, with a token in each value cell (a choice field's token shows the chosen option's text, and its row has class `choice`):
 
 ```html
@@ -119,6 +121,11 @@ Uses `--warn` and `--warn-soft` for missing or malformed values and `--accent-so
 .field input[aria-invalid="true"]{border-color:var(--warn)}
 .field-hint{flex-basis:100%; margin:0; font-size:.85rem; color:var(--warn)}
 .field.attention{box-shadow:0 0 0 3px var(--accent)}
+.lock-btn{font:inherit; font-size:.8rem; padding:3px 12px; border-radius:999px; border:1px solid var(--line-strong); background:var(--surface); color:var(--fg); cursor:pointer}
+/* a locked value reads as text, not as a box to type in */
+.field.locked input, .field.locked select{border-color:transparent; background:transparent; color:var(--fg); opacity:1; cursor:default; appearance:none}
+.field.locked label::after{content:" · locked"; font-weight:400; font-size:.85rem; color:var(--muted)}
+.lock-note{flex-basis:100%; margin:0; font-size:.85rem; color:var(--muted)}
 .fv{font-family:var(--f-mono); color:var(--accent); background:var(--accent-soft); border-radius:3px; padding:0 2px; cursor:pointer}
 .fv.empty, .fv.invalid{color:var(--warn); background:var(--warn-soft)}
 .fv.invalid{text-decoration:underline wavy}
@@ -180,6 +187,54 @@ Values are saved in the browser's `localStorage`, never written into the HTML fi
     return l ? l.textContent.trim() : name;
   }
 
+  // locking: a value locks once it's entered, imported, or used in a copied command, so a later step can't change
+  // what earlier steps already used; Edit unlocks it and says which steps use it
+  var locked = {};
+  function setLock(name, on) {
+    var el = fields[name], box = el.closest('.field'), btn = box && box.querySelector('.lock-btn');
+    locked[name] = !!on;
+    if (el.tagName === 'SELECT') el.disabled = !!on; else el.readOnly = !!on;
+    if (box) box.classList.toggle('locked', !!on);
+    if (btn) {
+      btn.textContent = on ? 'Edit' : 'Lock';
+      btn.setAttribute('aria-label', (on ? 'Unlock ' : 'Lock ') + label(name));
+    }
+    var note = document.getElementById(el.id + '-lock-note');
+    if (note && on) note.hidden = true;
+  }
+  function usedIn(name) { // the headings of the steps whose blocks use this value
+    var heads = Array.prototype.slice.call(document.querySelectorAll('main h2, main h3')), seen = [];
+    document.querySelectorAll('main .fv[data-field="' + CSS.escape(name) + '"]').forEach(function (t) {
+      var h = heads.filter(function (x) { return x.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING; }).pop();
+      if (h && seen.indexOf(h.textContent.trim()) < 0) seen.push(h.textContent.trim());
+    });
+    return 'Changing this changes ' + (seen.length ? 'what these steps use: ' + seen.join(', ') : 'every block that uses it') + '. Redo any you have already run.';
+  }
+  Object.keys(fields).forEach(function (name) {
+    var el = fields[name], box = el.closest('.field');
+    if (!box) return;
+    var btn = document.createElement('button'), note = document.createElement('p');
+    btn.type = 'button';
+    btn.className = 'lock-btn';
+    note.className = 'lock-note';
+    note.id = el.id + '-lock-note';
+    note.hidden = true;
+    el.parentNode.insertBefore(btn, el.nextSibling);
+    box.appendChild(note);
+    btn.addEventListener('mousedown', function (e) { e.preventDefault(); }); // keep focus in the field, so leaving it doesn't lock it first
+    btn.addEventListener('click', function () {
+      if (locked[name]) {
+        setLock(name, false);
+        note.textContent = usedIn(name);
+        note.hidden = false;
+        el.focus();
+      } else if (value(name) && valid(name)) {
+        setLock(name, true);
+      }
+      render(); save();
+    });
+  });
+
   // wrap every code block with a Copy button; data-when/data-label on the <pre> move to the wrapper so the button hides with it
   document.querySelectorAll('main pre').forEach(function (pre) {
     var wrap = document.createElement('div');
@@ -198,7 +253,14 @@ Values are saved in the browser's `localStorage`, never written into the HTML fi
       var bad = Array.prototype.map.call(pre.querySelectorAll('.fv'), function (t) { return t.getAttribute('data-field'); })
         .filter(function (n) { return !value(n) || !valid(n); })[0];
       if (bad) { touched[bad] = true; render(); flash(btn, 'Fill in ' + label(bad) + ' first'); goTo(bad); return; }
-      copyText(pre.textContent.replace(/\n$/, '')).then(function () { flash(btn, 'Copied'); }, function () { flash(btn, 'Copy failed: select the text'); });
+      copyText(pre.textContent.replace(/\n$/, '')).then(function () {
+        flash(btn, 'Copied');
+        // the reader is about to run this: lock the values it uses, and the choice that picked this variant
+        var when = wrap.getAttribute('data-when'), used = Array.prototype.map.call(pre.querySelectorAll('.fv'), function (t) { return t.getAttribute('data-field'); });
+        if (when) used.push(when.split('=')[0]);
+        used.forEach(function (n) { if (fields[n]) setLock(n, true); });
+        render(); save();
+      }, function () { flash(btn, 'Copy failed: select the text'); });
     });
   });
 
@@ -218,6 +280,8 @@ Values are saved in the browser's `localStorage`, never written into the HTML fi
       var hint = document.getElementById(fields[name].id + '-hint');
       fields[name].setAttribute('aria-invalid', String(bad));
       if (hint) hint.hidden = !bad;
+      var lockBtn = fields[name].closest('.field') && fields[name].closest('.field').querySelector('.lock-btn');
+      if (lockBtn) lockBtn.hidden = !locked[name] && !(value(name) && valid(name)); // nothing to lock until there's a good value
     });
   }
   function save() {
@@ -225,13 +289,14 @@ Values are saved in the browser's `localStorage`, never written into the HTML fi
     var vals = {};
     Object.keys(fields).forEach(function (name) { vals[name] = fields[name].value; });
     store('values', JSON.stringify(vals));
+    store('locks', JSON.stringify(Object.keys(fields).filter(function (name) { return locked[name]; })));
   }
   function goTo(name) {
     var el = fields[name];
     if (!el) return;
-    var box = el.closest('.field') || el;
+    var box = el.closest('.field') || el, lockBtn = box.querySelector && box.querySelector('.lock-btn');
     el.scrollIntoView({ block: 'center' });
-    el.focus({ preventScroll: true });
+    (locked[name] && lockBtn ? lockBtn : el).focus({ preventScroll: true }); // a locked choice can't take focus: its Edit button does
     box.classList.add('attention');
     setTimeout(function () { box.classList.remove('attention'); }, 1600);
   }
@@ -251,6 +316,7 @@ Values are saved in the browser's `localStorage`, never written into the HTML fi
       var el = doc.getElementById(fields[name].id);
       if (el.tagName === 'SELECT') Array.prototype.forEach.call(el.options, function (o) { o.toggleAttribute('selected', o.value === fields[name].value); });
       else el.setAttribute('value', fields[name].value);
+      el.toggleAttribute('data-locked', !!locked[name]); // the copy opens with the same values locked
     });
     // keep only the doc's own scripts: an artifact frame injects its runtime (with session data) into <head>
     doc.querySelectorAll('script:not([data-doc])').forEach(function (s) { s.remove(); });
@@ -312,10 +378,10 @@ Values are saved in the browser's `localStorage`, never written into the HTML fi
     });
     return { values: out, from: '' };
   }
-  var lastImport = null; // the values before the last import, for Undo
+  var lastImport = null; // the values and locks before the last import, for Undo
   function importValues(text) {
-    var parsed = parseValues(text.slice(0, 200000)), took = 0, skipped = 0, before = {};
-    Object.keys(fields).forEach(function (name) { before[name] = fields[name].value; });
+    var parsed = parseValues(text.slice(0, 200000)), took = 0, skipped = 0, kept = 0, before = {};
+    Object.keys(fields).forEach(function (name) { before[name] = { value: fields[name].value, locked: !!locked[name] }; });
     Object.keys(parsed.values).forEach(function (name) {
       var el = fields[name], v = parsed.values[name].trim();
       if (!v || v === '(not filled in)') return;
@@ -325,12 +391,14 @@ Values are saved in the browser's `localStorage`, never written into the HTML fi
         if (!opt) { skipped++; return; }
         v = opt.value;
       }
+      if (locked[name]) { if (el.value !== v) kept++; return; } // a locked value stays: steps may already use it
       el.value = v; // always the field's value, never markup: tokens show it with textContent
       touched[name] = true;
+      if (valid(name)) setLock(name, true); // imported counts as entered
       took++;
     });
     if (took) { lastImport = before; render(); save(); }
-    return { took: took, skipped: skipped, from: parsed.from };
+    return { took: took, skipped: skipped, kept: kept, from: parsed.from };
   }
   function copyText(text) {
     // the clipboard API can be refused (a Claude artifact frame refuses it); fall back to the older copy command
@@ -355,7 +423,11 @@ Values are saved in the browser's `localStorage`, never written into the HTML fi
 
   Object.keys(fields).forEach(function (name) {
     fields[name].addEventListener('input', function () { render(); save(); });
-    fields[name].addEventListener('change', function () { touched[name] = true; render(); save(); });
+    fields[name].addEventListener('change', function () { // the reader has entered it: lock it, if it's a good value
+      touched[name] = true;
+      if (value(name) && valid(name)) setLock(name, true);
+      render(); save();
+    });
   });
   document.addEventListener('click', function (e) {
     var t = e.target.closest('.fv');
@@ -363,7 +435,7 @@ Values are saved in the browser's `localStorage`, never written into the HTML fi
   });
   remember.addEventListener('change', function () {
     store('remember', remember.checked ? 'on' : 'off');
-    if (remember.checked) save(); else store('values', null);
+    if (remember.checked) save(); else { store('values', null); store('locks', null); }
   });
   reset.addEventListener('click', function () {
     // back to the page's defaults: empty in the original, the built-in values in a filled copy
@@ -375,9 +447,11 @@ Values are saved in the browser's `localStorage`, never written into the HTML fi
       } else {
         el.value = el.defaultValue;
       }
+      setLock(name, el.hasAttribute('data-locked')); // unlocked, or as a filled copy came
     });
     touched = {};
     store('values', null);
+    store('locks', null);
     lastImport = null; // nothing left to undo
     undoBtn.hidden = true;
     render();
@@ -413,8 +487,9 @@ Values are saved in the browser's `localStorage`, never written into the HTML fi
   }
   function report(r) {
     var msg = r.took ? 'Imported ' + r.took + (r.took === 1 ? ' value' : ' values') + (r.from ? ' from “' + r.from + '”' : '') + '.'
-      : 'Nothing imported: none of these values fit this doc’s fields.';
+      : r.kept ? 'Nothing imported.' : 'Nothing imported: none of these values fit this doc’s fields.';
     if (r.took && r.skipped) msg += ' ' + r.skipped + (r.skipped === 1 ? ' value doesn’t' : ' values don’t') + ' fit a field here.';
+    if (r.kept) msg += ' ' + r.kept + (r.kept === 1 ? ' locked value was' : ' locked values were') + ' kept: press Edit on a field to change it.';
     if (r.took && !remember.checked) msg += ' Remembering is off, so they last until you close the page.';
     importMsg.textContent = msg;
     if (r.took) { undoBtn.hidden = false; importText.value = ''; }
@@ -437,7 +512,7 @@ Values are saved in the browser's `localStorage`, never written into the HTML fi
   importPanel.addEventListener('drop', function (e) { e.preventDefault(); importPanel.classList.remove('drop'); readFile(e.dataTransfer.files[0]); });
   undoBtn.addEventListener('click', function () {
     if (!lastImport) return;
-    Object.keys(lastImport).forEach(function (name) { fields[name].value = lastImport[name]; });
+    Object.keys(lastImport).forEach(function (name) { fields[name].value = lastImport[name].value; setLock(name, lastImport[name].locked); });
     lastImport = null;
     render(); save();
     document.getElementById('values-import-apply').focus();
@@ -458,6 +533,13 @@ Values are saved in the browser's `localStorage`, never written into the HTML fi
       if (saved[name]) touched[name] = true;
     });
   }
+  // locks: as saved, else as the page came (a filled copy carries the sender's locks)
+  var savedLocks = null;
+  if (remember.checked) { try { savedLocks = JSON.parse(load('locks')); } catch (e) {} }
+  Object.keys(fields).forEach(function (name) {
+    var on = Array.isArray(savedLocks) ? savedLocks.indexOf(name) >= 0 : fields[name].hasAttribute('data-locked');
+    setLock(name, on && !!value(name));
+  });
   render();
 })();
 ```

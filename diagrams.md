@@ -7,9 +7,10 @@ Read this before drawing a diagram in a doc: an architecture overview, a data fl
 - **Hover or tab to a part**: it, its links and the parts it talks to light up; the rest fades.
 - **Click a part** (or press Enter): a panel under the drawing says what the part does and lists what it connects to; clicking a name there moves to that part. Click it again, click empty space or press Esc to clear.
 - **Walk through** (optional): buttons above the drawing play a scenario one step at a time ("Cache miss", "A node fails"). Each step lights the hop it describes, with a moving dash showing which way it goes, and shows the step's text in the panel. Back, Next, the arrow keys and Esc work.
+- **Copy image, Save PNG, Save SVG**: buttons above the drawing hand the reader a copy to paste into a chat or a slide, or to save: the drawing as it looks in their theme and accent, with nothing highlighted and the caption as the SVG's title. The PNG is drawn at twice the size so it stays sharp.
 - **Print and PDF**: the drawing prints as it is, followed by the parts with their details and each walkthrough as a numbered list, so paper loses nothing.
 
-It follows the reader's theme and accent colour, needs no capability in a Claude artifact, and loads nothing from the network.
+It follows the reader's theme and accent colour and loads nothing from the network. In a Claude artifact, Save PNG and Save SVG go through the `downloads` capability (declare it, see SKILL.md); without it those two buttons hide, and Copy image still works where the browser allows it.
 
 ## What to draw
 
@@ -85,6 +86,8 @@ Uses the page's `--bg`, `--surface`, `--fg`, `--muted`, `--line`, `--line-strong
 .dg-bar button[aria-disabled="true"]{opacity:.45; cursor:default}
 .dg-stepper{display:inline-flex; align-items:center; gap:8px; margin-left:auto}
 .dg-count{min-width:3.5em; text-align:center; font-variant-numeric:tabular-nums}
+.dg-tools{display:inline-flex; flex-wrap:wrap; gap:6px; margin-left:auto}
+.dg-svg.dg-still, .dg-svg.dg-still *{transition:none !important; animation:none !important}
 .dg-scroll{overflow-x:auto; padding:6px 0}
 .dg-svg{display:block; width:100%; height:auto; margin:0 auto}
 .dg-box{fill:var(--bg); stroke:var(--line-strong); stroke-width:1.5; transition:fill .15s, stroke .15s}
@@ -217,8 +220,8 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
     var stage = tag('div', 'dg-stage');
     fig.insertBefore(stage, fig.firstElementChild);
     var state = { sel: null, hover: null, walk: null, step: 0 }, stepper, prev, next, count;
+    var bar = tag('div', 'dg-bar', stage);
     if (walks.length) {
-      var bar = tag('div', 'dg-bar', stage);
       tag('span', '', bar, 'Walk through:');
       walks.forEach(function (w) {
         w.btn = button('', bar, w.title);
@@ -234,6 +237,8 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
       next.addEventListener('click', function () { go(1); });
       button('', stepper, 'Done').addEventListener('click', function () { stop(); });
     }
+    var tools = tag('span', 'dg-tools', bar); // export: the drawing as an image to paste or save
+    var copyImg = button('', tools, 'Copy image'), savePng = button('', tools, 'Save PNG'), saveSvg = button('', tools, 'Save SVG');
 
     var cap = fig.querySelector(':scope > figcaption'), scroller = tag('div', 'dg-scroll', stage);
     var root = svg('svg', { class: 'dg-svg', viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, role: 'group', 'aria-label': cap ? cap.textContent.trim() : 'Diagram' }, scroller);
@@ -396,6 +401,77 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
     });
     window.addEventListener('beforeprint', function () { stop(true); state.sel = null; state.hover = null; paint(); fill(); });
 
+    // export: a standalone copy of the drawing, nothing lit, with the page's current colours written into it
+    function snapshot() {
+      var keep = { sel: state.sel, hover: state.hover, walk: state.walk };
+      root.classList.add('dg-still'); // no transitions, so the colours read back are the final ones
+      state.sel = state.hover = state.walk = null;
+      paint();
+      var clone = root.cloneNode(true), live = root.querySelectorAll('*'), copies = clone.querySelectorAll('*');
+      var PROPS = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-linejoin', 'paint-order', 'opacity', 'font-family', 'font-size', 'font-weight'];
+      Array.prototype.forEach.call(live, function (el, i) {
+        var cs = getComputedStyle(el), c = copies[i];
+        ['class', 'tabindex', 'role', 'aria-pressed', 'aria-label'].forEach(function (a) { c.removeAttribute(a); });
+        c.setAttribute('style', PROPS.map(function (p) { return p + ':' + cs.getPropertyValue(p); }).join(';'));
+      });
+      var bg = getComputedStyle(stage).backgroundColor;
+      state.sel = keep.sel; state.hover = keep.hover; state.walk = keep.walk;
+      paint();
+      getComputedStyle(root).opacity; // settle the restored state before transitions come back, so nothing fades
+      root.classList.remove('dg-still');
+      ['class', 'style', 'role', 'aria-label'].forEach(function (a) { clone.removeAttribute(a); });
+      clone.setAttribute('xmlns', NS);
+      var back = document.createElementNS(NS, 'rect');
+      back.setAttribute('width', W); back.setAttribute('height', H); back.setAttribute('fill', bg);
+      clone.insertBefore(back, clone.firstChild);
+      if (cap) { var t = document.createElementNS(NS, 'title'); t.textContent = cap.textContent.trim(); clone.insertBefore(t, clone.firstChild); }
+      return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
+    }
+    function toPng() { // drawn at twice the size, so it stays sharp when pasted
+      return new Promise(function (ok, fail) {
+        var img = new Image(), url = URL.createObjectURL(new Blob([snapshot()], { type: 'image/svg+xml' }));
+        img.onload = function () {
+          var c = document.createElement('canvas');
+          c.width = W * 2; c.height = H * 2;
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          c.toBlob(function (b) { if (b) ok(b); else fail(); }, 'image/png');
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); fail(); };
+        img.src = url;
+      });
+    }
+    var inArtifact = !!(window.claude && typeof window.claude.use === 'function'), file = fig.id || 'diagram';
+    function saveAs(name, data) {
+      if (inArtifact) { // the artifact frame blocks <a download>; the downloads capability asks the viewer to confirm
+        return window.claude.use('downloads').then(function (dl) { if (!dl) throw { code: 'unavailable' }; return dl.save({ filename: name, data: data }); });
+      }
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(data);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+      return Promise.resolve();
+    }
+    function flash(btn, text) {
+      if (!btn.restLabel) btn.restLabel = btn.textContent;
+      btn.textContent = text;
+      clearTimeout(btn.flashTimer);
+      btn.flashTimer = setTimeout(function () { btn.textContent = btn.restLabel; }, 2200);
+    }
+    function failed(btn) {
+      return function (e) { flash(btn, e && e.code === 'declined' ? 'Cancelled' : e && e.code === 'rate_limited' ? 'Busy: try again' : 'Not available here'); };
+    }
+    savePng.addEventListener('click', function () { toPng().then(function (b) { return saveAs(file + '.png', b); }).then(function () { if (inArtifact) flash(savePng, 'Saved'); }, failed(savePng)); });
+    saveSvg.addEventListener('click', function () { saveAs(file + '.svg', new Blob([snapshot()], { type: 'image/svg+xml' })).then(function () { if (inArtifact) flash(saveSvg, 'Saved'); }, failed(saveSvg)); });
+    copyImg.hidden = !(window.ClipboardItem && navigator.clipboard && navigator.clipboard.write);
+    copyImg.addEventListener('click', function () {
+      navigator.clipboard.write([new ClipboardItem({ 'image/png': toPng() })]).then(function () { flash(copyImg, 'Copied'); }, function () { flash(copyImg, 'Copy failed: use Save PNG'); });
+    });
+    if (inArtifact) window.claude.use('downloads').then(function (dl) { if (!dl) savePng.hidden = saveSvg.hidden = true; }); // capability not declared
+
     paint(); fill();
     fig.classList.add('is-live');
   });
@@ -407,4 +483,4 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
 - **A static diagram only when asked.** If the user wants a plain picture, hand-draw an inline `<svg>` in a `<figure>` with a `<figcaption>`, `role="img"` and an `aria-label`, themed with the same CSS variables. Never an image file or a screenshot, and never Mermaid or DOT source: nothing renders it offline.
 - **Markdown version.** Draw a small ASCII sketch of the same boxes and arrows in a fenced block, then the parts as a list (**label** (small): detail) and each walkthrough as a numbered list under its title.
 - **One figure, one claim.** A second scenario on the same parts is a second walkthrough, not a second diagram; a different set of parts is a second diagram.
-- **Check it** in the browser: hover and tab across the parts (each lights its links and neighbours); click one (the panel shows its detail and connections, and a connection's name moves to that part); press Esc; play each walkthrough to its end and back with the buttons and the arrow keys (the dash runs the way the step says). Switch theme and accent: boxes, lines and labels follow. At a narrow width the drawing scrolls sideways inside its frame instead of widening the page. Print preview shows the drawing with nothing faded, then the parts and steps as lists. No line runs through a box it doesn't connect to, and no label sits on a box.
+- **Check it** in the browser: hover and tab across the parts (each lights its links and neighbours); click one (the panel shows its detail and connections, and a connection's name moves to that part); press Esc; play each walkthrough to its end and back with the buttons and the arrow keys (the dash runs the way the step says). Switch theme and accent: boxes, lines and labels follow. At a narrow width the drawing scrolls sideways inside its frame instead of widening the page. Copy image and paste it somewhere; Save PNG and Save SVG and open both: the whole drawing, in the colours on screen, nothing faded, and the page itself unchanged afterwards (a selected part is still selected). Print preview shows the drawing with nothing faded, then the parts and steps as lists. No line runs through a box it doesn't connect to, and no label sits on a box.
