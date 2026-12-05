@@ -27,7 +27,8 @@ Markdown. The files share one name:
 
   Tables light up the row and column under the pointer, with their
   header cells in the accent colour, so you can follow one option down a
-  comparison; click or tap a cell to pin it.
+  comparison; click or tap a cell to pin it. A table wider than a phone
+  scrolls sideways inside its own box instead of widening the page.
 
   Diagrams are **interactive** unless you ask for a static one. Hover or
   click a part to light up what it talks to and read what it does, click

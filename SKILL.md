@@ -167,7 +167,13 @@ Titles inside cards, panels or grid cells are labels, not parts of the page outl
 
 Mark tables up so the headers are real: column headers as `<th scope="col">` in a `<thead>`, and the first cell of each row as `<th scope="row">`. In a comparison, put the options in columns and the criteria in rows, so "follow one option down" is a column. A divider row that spans the whole table (`<td colspan="4">`) is fine: it lights with its row, never with a column.
 
+**A table wider than the screen scrolls sideways inside its own box**, never widening the page: on a phone a wide page also pushes the sticky menu bar out of view. The script wraps every table in a `.table-scroll` box for this, so the doc's markup needs nothing extra. Keep cell text short enough that a comparison of three or four options still reads on a phone; the scroll is the fallback, not the plan.
+
 ```css
+/* each table sits in a box that scrolls sideways when the table is wider than the screen */
+.table-scroll{max-width:100%; overflow-x:auto; margin:16px 0}
+.table-scroll > table{margin:0}
+@media print{ .table-scroll{overflow:visible} }
 /* screen only: the tint is an inset shadow over the cell's own background, so striped rows keep their stripes and no background rule can hide it */
 @media screen{
   main table .hl-row, main table .hl-col{--hl:color-mix(in srgb, var(--accent) 9%, transparent); box-shadow:inset 0 0 0 100vmax var(--hl)}
@@ -182,6 +188,12 @@ Mark tables up so the headers are real: column headers as `<th scope="col">` in 
 ```js
 // row and column highlight: hover a cell, or click/tap it to pin, to light its row and column
 document.querySelectorAll('main table:not(.values-table)').forEach(function (table) {
+  if (!table.parentElement.classList.contains('table-scroll')) { // a guide's filled copy already has the box
+    var box = document.createElement('div');
+    box.className = 'table-scroll';
+    table.parentNode.insertBefore(box, table);
+    box.appendChild(table);
+  }
   var grid = [], pos = new Map(), cols = 0, pinned = null, touch = false;
   // where each cell sits, so colspan and rowspan cells land in the right columns
   Array.prototype.forEach.call(table.rows, function (tr, r) {
@@ -227,7 +239,7 @@ document.querySelectorAll('main table:not(.values-table)').forEach(function (tab
 });
 ```
 
-Put it in the same `<script data-doc>` as the nav code, or one of its own near the end of `<body>`, before a guide's fields script (which stays last). It only adds and removes classes, so it leaves the page's markup as it was.
+Put it in the same `<script data-doc>` as the nav code, or one of its own near the end of `<body>`, before a guide's fields script (which stays last). Besides the scroll box, it only adds and removes classes.
 
 ### Commands in more than one shell
 
@@ -534,7 +546,7 @@ Before calling it done:
 - Open the file in a real browser (the built-in browser pane, or Claude in Chrome) — don't just eyeball the source.
 - Check both light and dark mode actually render correctly. With nothing saved, the page should match the system setting (emulate it with the pane's `colorScheme` option if available); the toggle should cycle System → Light → Dark, and a Light/Dark choice should survive a reload while System should not leave a saved key.
 - Click each accent swatch in light and in dark mode: links, the nav mark and every accent tint change with it, and the pressed swatch is ringed. A pick should survive a reload, and picking the default again should leave no saved key. Print preview should use the light value of the picked accent.
-- Hover across each table: the row and column light, the cell a little stronger, and their header cells turn the accent colour; a column header lights its column, a row header its row, a full-width divider row never lights as a column. Click a cell to pin it (outlined), click it again or outside the table to let go, and check a link in a cell still just opens. Print preview shows no tint.
+- Hover across each table: the row and column light, the cell a little stronger, and their header cells turn the accent colour; a column header lights its column, a row header its row, a full-width divider row never lights as a column. Click a cell to pin it (outlined), click it again or outside the table to let go, and check a link in a cell still just opens. At a phone width, the widest table scrolls sideways inside its box while the page itself stays the screen's width (the sticky menu bar stays in view). Print preview shows no tint and nothing cut off.
 - Skim the page: every section opens with its banner, parts stand out in the accent colour with a rule under them, and card titles don't look like parts. Check this in light, dark and print preview.
 - Check the nav at a wide width (the left pane is visible without clicking anything and stays put while the page scrolls) and at a narrow width (it becomes the top bar, the "Sections" button opens and closes the list, and a jumped-to heading isn't hidden under the bar). In both, the doc's title heads the menu, a long one is cut off with "…" instead of pushing anything aside, and clicking it goes back to the top. In both, links work and the current-section highlight updates on scroll; clicking a short section's link or the last one marks that link, not the next one. If the nav lists parts, scroll through a multi-part section: the part highlight follows, the section link stays marked, and with `collapse-subs` only that section's parts are open. With `collapse-subs`, every section with parts shows a chevron (and none without): pressing it on another section opens its parts without the page moving, the section stays open as you scroll elsewhere, pressing it again closes it, and closing the section you're in hides its parts until you leave and come back. Try it in the narrow drop-down too: the list stays open.
 - If the doc has fill-in fields: type a value and watch every use of it update; press Copy on a block with a value missing and with a malformed one (it should jump to the field, not copy); switch each choice field and check the right blocks show; reload with remembering on (values stay) and off (they're gone); press Reset. Then fill some values and check the share buttons: Copy values gives the `name=value` pairs under a `#` title line; Export values saves a values file; Download filled copy saves a file that opens with those values and only one set of Copy buttons per block; print preview (Save as PDF) shows the values, only the chosen variants and the values table, with no inputs, nav or buttons. Then Reset and import: the exported file fills every field and choice back in, pasting the Copy values list does the same, Undo import puts back what was there, a reload keeps the imported values (with remembering on), and pasting junk says nothing was imported.
