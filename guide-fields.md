@@ -31,7 +31,7 @@ The values bar goes once, in the header: the remember/reset control, export and 
 
 - **Export values** saves a small file (`<name>-values.json`) holding the values filled in so far, keyed by field. Send it to a colleague who has their own copy of the doc (the same file, or the same artifact link).
 - **Import values** opens the panel: the colleague chooses or drops that file, or pastes its text or a **Copy values** list, and the values fill their fields. Each imported value replaces theirs, fields the import leaves out keep their value, and **Undo import** puts back what they had. Once imported, the values are remembered in their browser like any they typed (unless they've turned remembering off). A choice is matched by its option's value or text; a value meant for a field this doc doesn't have, or an option it doesn't offer, is skipped and counted in the message.
-- **Copy values** copies a plain-text list (`Label: value`, one per line, under the doc's title) for pasting into a ticket, chat or email, and it imports too. Each code and output block keeps its own Copy button for pasting commands.
+- **Copy values** copies the values as `name=value` pairs, one per line, keyed by each field's `data-field` name (a choice gives its option's value), under a `# ` line with the doc's title: ready for a ticket, chat, email or a `.env`-style file, and it imports too. An empty field gives `name=` with nothing after it. Each code and output block keeps its own Copy button for pasting commands.
 - **Download filled copy** saves a new `.html` file (`<name>-filled.html`) with the values built in as the fields' defaults. Whoever opens it sees the values, can still edit them, and Reset returns to them. It keeps its own storage, so it never mixes with the original's saved values.
 - **Save as PDF** opens the browser's print dialog (choose "Save as PDF" as the printer). The print shows the reader's values in every command, only the variants they chose, and a table of their values; inputs, nav and buttons are hidden.
 
@@ -43,7 +43,7 @@ A print-only table of the values goes right after the header, one row per field,
 <table class="print-only values-table">
   <caption>Values used in this copy</caption>
   <tr><th scope="row">Valkey version</th><td><span class="fv" data-field="valkey-version"></span></td></tr>
-  <tr class="choice"><th scope="row">Your system</th><td><span class="fv" data-field="os"></span></td></tr>
+  <tr class="choice"><th scope="row">How you run Valkey</th><td><span class="fv" data-field="install"></span></td></tr>
 </table>
 ```
 
@@ -58,14 +58,14 @@ A text field goes inline, in the step where its value is first needed. `data-fie
 </div>
 ```
 
-A choice field sits before the first step it affects. Mark the likeliest option `selected`; Reset returns to it.
+A choice field sits before the first step it affects. Mark the likeliest option `selected`; Reset returns to it. It's for an option the reader picks (install method, package manager, cloud provider), never for their shell: commands that differ by shell use shell tabs (see SKILL.md).
 
 ```html
 <div class="field">
-  <label for="f-os">Your system</label>
-  <select id="f-os" data-field="os" autocomplete="off">
-    <option value="windows" selected>Windows (PowerShell)</option>
-    <option value="unix">Linux or macOS (bash)</option>
+  <label for="f-install">How you run Valkey</label>
+  <select id="f-install" data-field="install" autocomplete="off">
+    <option value="docker" selected>Docker</option>
+    <option value="package">Installed package</option>
   </select>
 </div>
 ```
@@ -76,11 +76,11 @@ Every later use of a value is a token, in prose or inside code:
 <pre><code>docker run -d --name valkey -p <span class="fv" data-field="valkey-port"></span>:6379 valkey/valkey:<span class="fv" data-field="valkey-version"></span></code></pre>
 ```
 
-A block that only applies to some choices gets `data-when="field=value"` (several values: `data-when="os=unix,wsl"`) and a `data-label` naming the variant. Put it on a block element: a `<pre>`, `<p>`, `<div>` or `<li>`. On screen only the chosen variant shows; a blank print (nothing filled in, such as the PDF the skill generates) shows every variant under its label.
+A block that only applies to some choices gets `data-when="field=value"` (several values: `data-when="install=package,source"`) and a `data-label` naming the variant. Put it on a block element: a `<pre>`, `<p>`, `<div>` or `<li>`. On screen only the chosen variant shows; a blank print (nothing filled in, such as the PDF the skill generates) shows every variant under its label.
 
 ```html
-<pre data-when="os=windows" data-label="Windows (PowerShell)"><code>...PowerShell version...</code></pre>
-<pre data-when="os=unix" data-label="Linux or macOS (bash)"><code>...bash version...</code></pre>
+<pre data-when="install=docker" data-label="Docker"><code>docker restart valkey</code></pre>
+<pre data-when="install=package" data-label="Installed package"><code>sudo systemctl restart valkey</code></pre>
 ```
 
 An output block assembles values into paste-ready text:
@@ -241,10 +241,8 @@ Values are saved in the browser's `localStorage`, never written into the HTML fi
     clearTimeout(btn.flashTimer);
     btn.flashTimer = setTimeout(function () { btn.textContent = btn.restLabel; }, 2200);
   }
-  function valuesText() {
-    return [document.title].concat(Object.keys(fields).map(function (name) {
-      return label(name) + ': ' + (value(name) ? shown(name) : '(not filled in)');
-    })).join('\n');
+  function valuesText() { // one name=value line per field (a choice gives its option's value), under the doc's title as a # comment
+    return ['# ' + document.title].concat(Object.keys(fields).map(function (name) { return name + '=' + value(name); })).join('\n');
   }
   function downloadFilled() {
     // the untouched page, with the current values written in as the fields' defaults
@@ -300,16 +298,17 @@ Values are saved in the browser's `localStorage`, never written into the HTML fi
       Object.keys(vals).forEach(function (k) { if (typeof vals[k] === 'string' || typeof vals[k] === 'number') out[k] = String(vals[k]); });
       return { values: out, from: data.format === FORMAT && data.doc && data.doc !== NAME ? String(data.title || data.doc) : '' };
     }
-    // a Copy values list: "Label: value" lines (a field's name works in place of its label)
+    // a Copy values list: name=value lines; a field's label works in place of its name, and "Label: value" too
+    var keys = [];
+    Object.keys(fields).forEach(function (name) { keys.push([name.toLowerCase(), name], [label(name).toLowerCase(), name]); });
     text.split(/\r?\n/).forEach(function (line) {
-      var low = line.trim().toLowerCase(), best = null;
-      Object.keys(fields).forEach(function (name) {
-        [label(name), name].forEach(function (key) {
-          var k = key.toLowerCase() + ':';
-          if (low.indexOf(k) === 0 && (!best || k.length > best.k.length)) best = { name: name, k: k };
-        });
+      line = line.trim();
+      var low = line.toLowerCase(), best = null;
+      keys.forEach(function (k) {
+        var sep = low.indexOf(k[0]) === 0 && low.slice(k[0].length).match(/^\s*[=:]/); // the longest key wins
+        if (sep && (!best || k[0].length > best.len)) best = { name: k[1], len: k[0].length, at: k[0].length + sep[0].length };
       });
-      if (best) out[best.name] = line.trim().slice(best.k.length);
+      if (best) out[best.name] = line.slice(best.at);
     });
     return { values: out, from: '' };
   }
@@ -470,6 +469,6 @@ Values are saved in the browser's `localStorage`, never written into the HTML fi
 - **`pattern` matches the whole entry** (the browser anchors it) and modern browsers compile it with the `v` flag, so escape `-` inside a character class (`[A-Z0-9\-]`). Check each pattern against its own placeholder example.
 - **The filled copy and the values file never contain secrets**, because fields never hold them (see SKILL.md). They do contain everything else the reader typed, such as host names, as does the PDF.
 - **Imported values are only ever field values.** The script sets them with `.value` and the tokens show them with `textContent`, so a values file can't add markup or script to the page. Keep it that way if you adapt the code.
-- **A values file is keyed by `data-field`**, so renaming a field in a later version of the doc means older files skip that value (the message counts it). A **Copy values** list is matched by label, then by field name.
+- **A values file is keyed by `data-field`**, so renaming a field in a later version of the doc means older files skip that value (the message counts it). A **Copy values** list is matched by field name, or by label; `Label: value` lines from docs made before 0.5.1 still import.
 - **`autocomplete="off"`** on every field stops the browser restoring values on reload by itself, which would defeat the remember switch.
 - **The script needs `main` to wrap the doc body** (as the page layout already does) so the copy buttons stay off the nav and header.

@@ -19,6 +19,11 @@ Markdown. The files share one name:
   section that has parts shows that it does and opens them without moving
   the page.
 
+  Commands that differ by shell come as **PowerShell**, **Command Prompt**
+  and **bash** tabs. Pick one and every command on the page switches, and
+  the pick is remembered; a step Command Prompt can't do shows the
+  PowerShell version with a note.
+
   Tables light up the row and column under the pointer, with their
   header cells in the accent colour, so you can follow one option down a
   comparison; click or tap a cell to pin it.
@@ -34,8 +39,8 @@ Markdown. The files share one name:
   version, port or host name. You type each value once, in the step that
   first needs it, and every command and paste-ready block that uses it updates.
   Every code block has a Copy button, which sends you to the right field if a
-  value is missing or in the wrong format. A choice field (Windows or Linux,
-  say) shows only the matching commands. Values are remembered in your
+  value is missing or in the wrong format. A choice field (Docker or an
+  installed package, say) shows only the matching steps. Values are remembered in your
   browser's local storage (not in the file, so they don't travel with it)
   unless you turn that off, and Reset clears them. Passwords and keys are
   never fields.
@@ -44,7 +49,7 @@ Markdown. The files share one name:
   same file, or the same artifact link), use **Export values**: it saves a
   small values file. They press **Import values** and choose, drop or
   paste it, and their fields fill in and are remembered in their browser,
-  with an Undo. **Copy values** gives a plain `Label: value` list to paste
+  with an Undo. **Copy values** gives plain `name=value` pairs to paste
   into a ticket or chat, and Import accepts that too.
 
   To share the result itself, **Save as PDF** gives your values and chosen
