@@ -34,15 +34,17 @@ Markdown. The files share one name:
   click a part to light up what it talks to and read what it does, click
   its connections to move around, and play a walkthrough ("Cache miss",
   "A node fails") one hop at a time, with a moving dash showing which
-  way each step goes. They follow the theme and accent, scroll sideways
+  way each step goes, or see its **whole route** at once, each hop
+  numbered in order. They follow the theme and accent, scroll sideways
   on a phone, and print as the drawing plus a list of the parts and
   steps. A button in the drawing's corner **enlarges** it to fill the
   window, with the walkthroughs still working; the button again or Esc
   brings it back. **Copy image**, **Save PNG** and **Save SVG** give you
-  a copy of the drawing to paste or share; the SVG stays sharp at any
-  size and opens centred in a browser, like the PNG. Two parts can have
-  a link each way (a send and a webhook back), a link can end on a whole
-  group (a server and the parts inside it), and a long label at the edge
+  a copy of what you see (the plain drawing, one step, or a whole route
+  with its title) to paste or share; the SVG stays sharp at any size and
+  opens centred in a browser, like the PNG. Two parts can have a link
+  each way (a send and a webhook back), a link can end on a whole group
+  (a server and the parts inside it), and a long label at the edge
   widens the drawing instead of being cut off.
 
   Guides can have **fill-in fields** for values only you know, such as a

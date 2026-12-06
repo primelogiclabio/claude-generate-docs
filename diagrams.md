@@ -6,9 +6,9 @@ Read this before drawing a diagram in a doc: an architecture overview, a data fl
 
 - **Hover or tab to a part**: it, its links and the parts it talks to light up; the rest fades.
 - **Click a part** (or press Enter): a panel under the drawing says what the part does and lists what it connects to; clicking a name there moves to that part. Click it again, click empty space or press Esc to clear.
-- **Walk through** (optional): buttons above the drawing play a scenario one step at a time ("Cache miss", "A node fails"). Each step lights the hop it describes, with a moving dash showing which way it goes, and shows the step's text in the panel. Back, Next, the arrow keys and Esc work.
+- **Walk through** (optional): buttons above the drawing play a scenario one step at a time ("Cache miss", "A node fails"). Each step lights the hop it describes, with a moving dash showing which way it goes, and shows the step's text in the panel. Back, Next, the arrow keys and Esc work. **All steps** (or Back from the first step) shows the whole route at once: every part and hop it uses lit, each hop numbered in step order (a hop taken twice shows both numbers, and a reply gets an arrowhead the way it goes), and the panel lists every step; a number there jumps to that step.
 - **Enlarge**: a button in the drawing's top right corner (two arrows pointing out) opens the diagram over the whole window, the drawing as big as the window allows, up to three times its size. The walkthroughs and the panel come with it and keep working. The button again (arrows pointing in) or Esc brings it back, with the page where the reader left it.
-- **Copy image, Save PNG, Save SVG**: buttons above the drawing hand the reader a copy to paste into a chat or a slide, or to save: the drawing as it looks in their theme and accent, with nothing highlighted and the caption as the SVG's title. Both are twice the drawing's size; the PNG stays sharp at that size and the SVG at any size. Opened on its own in a browser, the SVG sits centred and fitted in the window on its own background colour, like a picture in an image viewer; placed in a page, a slide or a doc, it's an ordinary image.
+- **Copy image, Save PNG, Save SVG**: buttons above the drawing hand the reader a copy to paste into a chat or a slide, or to save: the drawing as the reader sees it, in their theme and accent, held still: plain, a selected part lit with its links, one walkthrough step, or a walkthrough's whole route numbered. A walkthrough's image has its title (and step) in a strip above the drawing and in the file name, so it explains itself when shared; the caption is the SVG's title. Both are twice the drawing's size; the PNG stays sharp at that size and the SVG at any size. Opened on its own in a browser, the SVG sits centred and fitted in the window on its own background colour, like a picture in an image viewer; placed in a page, a slide or a doc, it's an ordinary image.
 - **Print and PDF**: the drawing prints as it is, followed by the parts with their details and each walkthrough as a numbered list, so paper loses nothing.
 
 It follows the reader's theme and accent colour and loads nothing from the network. In a Claude artifact, Save PNG and Save SVG go through the `downloads` capability (declare it, see SKILL.md); without it those two buttons hide, and Copy image still works where the browser allows it.
@@ -104,10 +104,10 @@ Uses the page's `--bg`, `--surface`, `--fg`, `--muted`, `--line`, `--line-strong
 .dg-stage{--dg-halo:var(--surface); border:1px solid var(--line); border-radius:12px; background:var(--surface); overflow:hidden}
 .dg-bar{display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; padding:10px 14px; border-bottom:1px solid var(--line); font-size:.85rem; color:var(--muted)}
 .dg-bar button, .dg-conn button{font:inherit; cursor:pointer}
-.dg-bar button{padding:4px 12px; border-radius:999px; border:1px solid var(--line-strong); background:var(--bg); color:var(--fg)}
+.dg-bar button{padding:4px 12px; white-space:nowrap; border-radius:999px; border:1px solid var(--line-strong); background:var(--bg); color:var(--fg)}
 .dg-bar button[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:var(--bg)}
 .dg-bar button[aria-disabled="true"]{opacity:.45; cursor:default}
-.dg-stepper{display:inline-flex; align-items:center; gap:8px; margin-left:auto}
+.dg-stepper{display:inline-flex; flex-wrap:wrap; align-items:center; gap:6px 8px; margin-left:auto}
 .dg-count{min-width:3.5em; text-align:center; font-variant-numeric:tabular-nums}
 .dg-tools{display:inline-flex; flex-wrap:wrap; gap:6px; margin-left:auto}
 .dg-svg.dg-still, .dg-svg.dg-still *{transition:none !important; animation:none !important}
@@ -152,6 +152,15 @@ html.dg-big-open{overflow:hidden}
 .dg-edge.flow .dg-line{stroke-dasharray:8 6; animation:dg-flow .9s linear infinite}
 .dg-edge.flow.rev .dg-line{animation-direction:reverse}
 @keyframes dg-flow{to{stroke-dashoffset:-14}}
+/* All steps: the step numbers on the route, and in the panel's list; a saved walkthrough's title */
+.dg-mark rect{fill:var(--accent); stroke:var(--dg-halo); stroke-width:2}
+.dg-mark text{font-size:11px; font-weight:700; fill:var(--bg)}
+.dg-ptitle{font-size:15px; font-weight:650; fill:var(--fg)}
+.dg-steps{margin:4px 0 0; padding:0; list-style:none}
+.dg-steps li{display:flex; gap:10px; align-items:baseline; margin:0 0 6px}
+.dg-steps li > div > p{margin:0}
+.dg-stepno{flex:none; min-width:1.7em; padding:1px 6px; border:0; border-radius:999px; background:var(--accent); color:var(--bg); font:inherit; font-size:.78rem; font-weight:700; line-height:1.4; cursor:pointer}
+.dg-stepno:focus-visible{outline:2px solid var(--fg); outline-offset:2px}
 @media (prefers-reduced-motion:reduce){ .dg-edge.flow .dg-line{animation:none; stroke-dasharray:none} }
 .dg-panel{min-height:5.5em; padding:12px 16px; border-top:1px solid var(--line)}
 .dg-panel p{margin:0 0 6px}
@@ -278,7 +287,7 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
 
     var stage = tag('div', 'dg-stage');
     fig.insertBefore(stage, fig.firstElementChild);
-    var state = { sel: null, hover: null, walk: null, step: 0 }, stepper, prev, next, count;
+    var state = { sel: null, hover: null, walk: null, step: 0, all: false }, stepper, prev, next, count, allBtn;
     var bar = tag('div', 'dg-bar', stage);
     if (walks.length) {
       tag('span', '', bar, 'Walk through:');
@@ -292,8 +301,10 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
       prev = button('', stepper, '← Back');
       count = tag('span', 'dg-count', stepper);
       next = button('', stepper, 'Next →');
+      allBtn = button('', stepper, 'All steps');
       prev.addEventListener('click', function () { go(-1); });
       next.addEventListener('click', function () { go(1); });
+      allBtn.addEventListener('click', function () { state.all = !state.all; paint(); fill(); });
       button('', stepper, 'Done').addEventListener('click', function () { stop(); });
     }
     var tools = tag('span', 'dg-tools', bar); // export: the drawing as an image to paste or save
@@ -331,7 +342,7 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
     }
     function head(g, tip, ux, uy) {
       var bx = tip[0] - ux * 10, by = tip[1] - uy * 10;
-      svg('path', { class: 'dg-head', d: 'M' + pt(tip[0], tip[1]) + 'L' + pt(bx - uy * 5, by + ux * 5) + 'L' + pt(bx + uy * 5, by - ux * 5) + 'Z' }, g);
+      return svg('path', { class: 'dg-head', d: 'M' + pt(tip[0], tip[1]) + 'L' + pt(bx - uy * 5, by + ux * 5) + 'L' + pt(bx + uy * 5, by - ux * 5) + 'Z' }, g);
     }
     links.forEach(function (l) {
       var ends = anchors(l.from, l.to), P = ends[0], Q = ends[1], side = null;
@@ -343,6 +354,7 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
       }
       var dx = Q[0] - P[0], dy = Q[1] - P[1], d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
       var p = exit(l.from, P, ux, uy), q = exit(l.to, Q, -ux, -uy);
+      l.p = p; l.q = q; // where the line runs, for the step numbers of a whole route
       var s = l.dir === 'both' ? 6 : 0, e = l.dir === 'none' ? 0 : 6; // stop the line under its arrowheads
       l.g = svg('g', { class: 'dg-edge' + (l.dashed ? ' dashed' : '') }, edgeLayer);
       svg('path', { class: 'dg-line', d: 'M' + pt(p[0] + ux * s, p[1] + uy * s) + 'L' + pt(q[0] - ux * e, q[1] - uy * e) }, l.g);
@@ -403,14 +415,15 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
       var both = links.filter(function (l) { return (l.from === a && l.to === b) || (l.from === b && l.to === a); });
       return both.filter(function (l) { return l.from === a; })[0] || both[0];
     }
-    function paint() {
-      var litNodes = [], litEdges = [], flows = [];
-      if (state.walk) {
+    function paint(still) { // still: for a saved image, nothing moving
+      var litNodes = [], litEdges = [], flows = [], path = state.walk && state.all ? route(state.walk) : null;
+      if (path) { litNodes = path.nodes; litEdges = path.edges; } // the whole route at once
+      else if (state.walk) {
         (state.walk.steps[state.step].getAttribute('data-show') || '').split(/\s+/).forEach(function (tok) {
           var ends = tok.split('>'), a = end(ends[0]), b = end(ends[1]), l = a && b && linkOf(a, b);
           if (a) litNodes.push(a);
           if (b) litNodes.push(b);
-          if (l) { litEdges.push(l); flows.push({ l: l, rev: l.from !== a }); }
+          if (l) { litEdges.push(l); if (!still) flows.push({ l: l, rev: l.from !== a }); }
         });
       } else {
         var n = nodes[state.hover] || nodes[state.sel];
@@ -434,6 +447,8 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
         l.g.classList.toggle('rev', !!f && f.rev);
         if (l.text) l.text.classList.toggle('lit', lit);
       });
+      showRoute(path);
+      if (still) return;
       if (state.walk) reveal(litNodes); else if (nodes[state.sel] && !state.hover) reveal([nodes[state.sel]]);
     }
     function reveal(ns) { // on a narrow screen, scroll the drawing sideways to the parts in play
@@ -448,11 +463,24 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
       panel.textContent = '';
       var n = nodes[state.sel], w = state.walk;
       if (w) {
-        tag('p', 'dg-panel-title', panel, w.title + ': step ' + (state.step + 1) + ' of ' + w.steps.length);
-        tag('div', '', panel).appendChild(copyOf(w.steps[state.step], []));
-        count.textContent = (state.step + 1) + ' / ' + w.steps.length;
-        prev.setAttribute('aria-disabled', String(state.step === 0));
-        next.setAttribute('aria-disabled', String(state.step === w.steps.length - 1));
+        var total = w.steps.length;
+        if (state.all) { // every step, numbered as on the drawing; a number jumps to its step
+          tag('p', 'dg-panel-title', panel, w.title + ': all ' + total + ' steps');
+          var ol = tag('ol', 'dg-steps', panel);
+          w.steps.forEach(function (s, i) {
+            var li = tag('li', '', ol), b = button('dg-stepno', li, String(i + 1));
+            b.setAttribute('aria-label', 'Go to step ' + (i + 1));
+            b.addEventListener('click', function () { state.all = false; state.step = i; paint(); fill(); allBtn.focus({ preventScroll: true }); });
+            tag('div', '', li).appendChild(copyOf(s, []));
+          });
+        } else {
+          tag('p', 'dg-panel-title', panel, w.title + ': step ' + (state.step + 1) + ' of ' + total);
+          tag('div', '', panel).appendChild(copyOf(w.steps[state.step], []));
+        }
+        count.textContent = state.all ? 'All ' + total : (state.step + 1) + ' / ' + total;
+        prev.setAttribute('aria-disabled', String(state.all));
+        next.setAttribute('aria-disabled', String(!state.all && state.step === total - 1));
+        allBtn.setAttribute('aria-pressed', String(state.all));
       } else if (n) {
         var title = tag('p', 'dg-panel-title', panel, n.label);
         if (n.sub) tag('span', 'dg-panel-sub', title, ' · ' + n.sub);
@@ -473,7 +501,7 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
     }
     function select(id) { if (state.walk) stop(true); state.sel = id; paint(); fill(); }
     function start(w) {
-      state.walk = w; state.step = 0; state.sel = null;
+      state.walk = w; state.step = 0; state.sel = null; state.all = false;
       walks.forEach(function (x) { x.btn.setAttribute('aria-pressed', String(x === w)); });
       stepper.hidden = false;
       paint(); fill();
@@ -483,14 +511,18 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
       if (!w) return;
       if (stepper.contains(document.activeElement)) w.btn.focus(); // Done is about to hide: keep focus in the bar
       state.walk = null;
+      state.all = false;
       walks.forEach(function (x) { x.btn.setAttribute('aria-pressed', 'false'); });
       stepper.hidden = true;
       if (!quiet) { paint(); fill(); }
     }
-    function go(d) {
-      var s = state.step + d;
-      if (!state.walk || s < 0 || s >= state.walk.steps.length) return;
-      state.step = s;
+    function go(d) { // the whole route comes before the first step: Back from step 1 shows it, Next from it goes to step 1
+      var w = state.walk, s = state.step + d;
+      if (!w) return;
+      if (state.all) { if (d < 0) return; state.all = false; state.step = 0; }
+      else if (s < 0) state.all = true;
+      else if (s < w.steps.length) state.step = s;
+      else return;
       paint(); fill();
     }
 
@@ -539,12 +571,87 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
     });
     enlarge(false);
 
-    // export: a standalone copy of the drawing, nothing lit, with the page's current colours written into it
+    // a walkthrough's whole route: every part and hop it lights, numbered in step order, a reply arrowed the way it goes
+    function route(w) {
+      var ns = [], es = [], marks = [];
+      w.steps.forEach(function (li, i) {
+        var toks = (li.getAttribute('data-show') || '').split(/\s+/), hops = toks.filter(function (t) { return t.indexOf('>') > 0; }).length;
+        toks.forEach(function (tok) {
+          var ends = tok.split('>'), a = end(ends[0]), b = end(ends[1]), l = a && b && linkOf(a, b);
+          [a, b].forEach(function (e) { if (e && ns.indexOf(e) < 0) ns.push(e); });
+          if (a && !ends[1] && !hops) { // a step that only lights a part: its number on the part
+            var pm = marks.filter(function (x) { return x.e === a; })[0];
+            if (pm) pm.n.push(i + 1); else marks.push({ e: a, n: [i + 1] });
+          }
+          if (!l) return;
+          if (es.indexOf(l) < 0) es.push(l);
+          var m = marks.filter(function (x) { return x.l === l && x.from === a; })[0];
+          if (!m) marks.push(m = { l: l, from: a, n: [] });
+          if (m.n.indexOf(i + 1) < 0) m.n.push(i + 1);
+        });
+      });
+      marks.forEach(function (m) { m.both = !!m.l && marks.some(function (x) { return x.l === m.l && x !== m; }); }); // steps go both ways along it
+      return { nodes: ns, edges: es, marks: marks };
+    }
+    function badge(s, x, y) {
+      var w = Math.max(18, width(s, 11, 700, family) + 10), g = svg('g', { class: 'dg-mark' }, labelLayer);
+      svg('rect', { x: Math.round(x - w / 2), y: Math.round(y - 9), width: Math.round(w), height: 18, rx: 9 }, g);
+      svg('text', { x: Math.round(x), y: Math.round(y + 4), 'text-anchor': 'middle' }, g).textContent = s;
+      return g;
+    }
+    function mark(m) { // a step number on its hop, a little way from the end the step starts at, or on a part's top right corner
+      if (m.e) return badge(m.n.join(' · '), m.e.cx + m.e.hw - 2, m.e.cy - m.e.hh + 2);
+      var a = m.from === m.l.from ? m.l.p : m.l.q, b = a === m.l.p ? m.l.q : m.l.p, len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      var d = Math.min(Math.max(20, len * 0.25), m.both ? len / 2 - 12 : len / 2);
+      return badge(m.n.join(' · '), a[0] + (b[0] - a[0]) / len * d, a[1] + (b[1] - a[1]) / len * d);
+    }
+    function hit(a, b) { return a.x - 1 < b.x + b.width && b.x - 1 < a.x + a.width && a.y - 1 < b.y + b.height && b.y - 1 < a.y + a.height; }
+    function nudge(l, badges, moved) { // move a hop's label away from its line until it clears the step numbers on it
+      if (!l.text || !badges.length) return;
+      var lx = +l.text.getAttribute('x'), ly = +l.text.getAttribute('y'), b = l.text.getBBox();
+      var nx = b.x + b.width / 2 - (l.p[0] + l.q[0]) / 2, ny = b.y + b.height / 2 - (l.p[1] + l.q[1]) / 2, d = Math.hypot(nx, ny);
+      if (d < 3) { nx = l.q[1] - l.p[1]; ny = l.p[0] - l.q[0]; if (ny > 0) { nx = -nx; ny = -ny; } d = Math.hypot(nx, ny) || 1; } // a label on its line: move it up
+      for (var k = 1; k <= 8 && badges.some(function (g) { return hit(l.text.getBBox(), g.getBBox()); }); k++) {
+        if (k === 1) moved.push([l.text, lx, ly]);
+        l.text.setAttribute('x', Math.round(lx + nx / d * 3 * k));
+        l.text.setAttribute('y', Math.round(ly + ny / d * 3 * k));
+      }
+    }
+    var shown = { els: [], moved: [] };
+    function showRoute(path) { // draw the numbers (and reply arrowheads) of the whole route, or take them away
+      shown.els.forEach(function (e) { e.remove(); });
+      shown.moved.forEach(function (r) { r[0].setAttribute('x', r[1]); r[0].setAttribute('y', r[2]); });
+      shown = { els: [], moved: [] };
+      if (!path) return;
+      var badges = [];
+      path.marks.forEach(function (m) {
+        var g = mark(m);
+        g.hop = m.l;
+        badges.push(g);
+        shown.els.push(g);
+        if (!m.l) return;
+        var back = m.from !== m.l.from, tip = back ? m.l.p : m.l.q, from = back ? m.l.q : m.l.p, len = Math.hypot(tip[0] - from[0], tip[1] - from[1]) || 1;
+        if (back ? m.l.dir !== 'both' : m.l.dir === 'none') shown.els.push(head(m.l.g, tip, (tip[0] - from[0]) / len, (tip[1] - from[1]) / len));
+      });
+      path.edges.forEach(function (l) { nudge(l, badges.filter(function (g) { return g.hop === l; }), shown.moved); });
+    }
+
+    // export: a standalone copy of the drawing as the reader sees it, held still, with the page's current colours written into it:
+    // plain, a selected part lit, a walkthrough's step, or its whole route numbered; a walkthrough's title goes in a strip on top
+    function slug(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
+    function fileName(ext) {
+      var w = state.walk, s = w ? w.title + (state.all ? ' all steps' : ' step ' + (state.step + 1)) : nodes[state.sel] ? nodes[state.sel].label : '';
+      return file + (s ? '-' + slug(s) : '') + ext;
+    }
     function snapshot() {
-      var keep = { sel: state.sel, hover: state.hover, walk: state.walk };
+      var hover = state.hover, w = state.walk, top = w ? 34 : 0, title = null;
       root.classList.add('dg-still'); // no transitions, so the colours read back are the final ones
-      state.sel = state.hover = state.walk = null;
-      paint();
+      state.hover = null;
+      paint(true);
+      if (w) {
+        title = svg('text', { class: 'dg-ptitle', x: X0 + 16, y: Y0 - 10 }, root);
+        title.textContent = w.title + (state.all ? '' : ': step ' + (state.step + 1) + ' of ' + w.steps.length);
+      }
       var clone = root.cloneNode(true), live = root.querySelectorAll('*'), copies = clone.querySelectorAll('*');
       var PROPS = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-linejoin', 'paint-order', 'opacity', 'font-family', 'font-size', 'font-weight'];
       Array.prototype.forEach.call(live, function (el, i) {
@@ -553,29 +660,31 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
         c.setAttribute('style', PROPS.map(function (p) { return p + ':' + cs.getPropertyValue(p); }).join(';'));
       });
       var bg = getComputedStyle(stage).backgroundColor;
-      state.sel = keep.sel; state.hover = keep.hover; state.walk = keep.walk;
+      if (title) title.remove();
+      state.hover = hover;
       paint();
       getComputedStyle(root).opacity; // settle the restored state before transitions come back, so nothing fades
       root.classList.remove('dg-still');
       ['class', 'style', 'role', 'aria-label'].forEach(function (a) { clone.removeAttribute(a); });
       clone.setAttribute('xmlns', NS);
+      clone.setAttribute('viewBox', X0 + ' ' + (Y0 - top) + ' ' + W + ' ' + (H + top));
       clone.setAttribute('width', W * 2); // the PNG's size; being a vector, it stays sharp at any size
-      clone.setAttribute('height', H * 2);
+      clone.setAttribute('height', (H + top) * 2);
       var css = document.createElementNS(NS, 'style'); // opened on its own in a browser: centred and fitted to the window, on its own colour
       css.textContent = 'svg:root{position:fixed; inset:0; margin:auto; max-width:100%; max-height:100%; background:' + bg + '}';
       clone.insertBefore(css, clone.firstChild);
       var back = document.createElementNS(NS, 'rect');
-      back.setAttribute('x', X0); back.setAttribute('y', Y0); back.setAttribute('width', W); back.setAttribute('height', H); back.setAttribute('fill', bg);
+      back.setAttribute('x', X0); back.setAttribute('y', Y0 - top); back.setAttribute('width', W); back.setAttribute('height', H + top); back.setAttribute('fill', bg);
       clone.insertBefore(back, clone.firstChild);
-      if (cap) { var t = document.createElementNS(NS, 'title'); t.textContent = cap.textContent.trim(); clone.insertBefore(t, clone.firstChild); }
-      return '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone);
+      if (cap) { var t = document.createElementNS(NS, 'title'); t.textContent = cap.textContent.trim() + (w ? ' (' + w.title + ')' : ''); clone.insertBefore(t, clone.firstChild); }
+      return { text: '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(clone), w: W * 2, h: (H + top) * 2 };
     }
     function toPng() { // drawn at twice the size, so it stays sharp when pasted
       return new Promise(function (ok, fail) {
-        var img = new Image(), url = URL.createObjectURL(new Blob([snapshot()], { type: 'image/svg+xml' }));
+        var s = snapshot(), img = new Image(), url = URL.createObjectURL(new Blob([s.text], { type: 'image/svg+xml' }));
         img.onload = function () {
           var c = document.createElement('canvas');
-          c.width = W * 2; c.height = H * 2;
+          c.width = s.w; c.height = s.h;
           c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
           URL.revokeObjectURL(url);
           c.toBlob(function (b) { if (b) ok(b); else fail(); }, 'image/png');
@@ -607,8 +716,8 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
     function failed(btn) {
       return function (e) { flash(btn, e && e.code === 'declined' ? 'Cancelled' : e && e.code === 'rate_limited' ? 'Busy: try again' : 'Not available here'); };
     }
-    savePng.addEventListener('click', function () { toPng().then(function (b) { return saveAs(file + '.png', b); }).then(function () { if (inArtifact) flash(savePng, 'Saved'); }, failed(savePng)); });
-    saveSvg.addEventListener('click', function () { saveAs(file + '.svg', new Blob([snapshot()], { type: 'image/svg+xml' })).then(function () { if (inArtifact) flash(saveSvg, 'Saved'); }, failed(saveSvg)); });
+    savePng.addEventListener('click', function () { var name = fileName('.png'); toPng().then(function (b) { return saveAs(name, b); }).then(function () { if (inArtifact) flash(savePng, 'Saved'); }, failed(savePng)); });
+    saveSvg.addEventListener('click', function () { saveAs(fileName('.svg'), new Blob([snapshot().text], { type: 'image/svg+xml' })).then(function () { if (inArtifact) flash(saveSvg, 'Saved'); }, failed(saveSvg)); });
     copyImg.hidden = !(window.ClipboardItem && navigator.clipboard && navigator.clipboard.write);
     copyImg.addEventListener('click', function () {
       navigator.clipboard.write([new ClipboardItem({ 'image/png': toPng() })]).then(function () { flash(copyImg, 'Copied'); }, function () { flash(copyImg, 'Copy failed: use Save PNG'); });
@@ -626,4 +735,4 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
 - **A static diagram only when asked.** If the user wants a plain picture, hand-draw an inline `<svg>` in a `<figure>` with a `<figcaption>`, `role="img"` and an `aria-label`, themed with the same CSS variables. Never an image file or a screenshot, and never Mermaid or DOT source: nothing renders it offline.
 - **Markdown version.** Draw a small ASCII sketch of the same boxes and arrows in a fenced block, then the parts as a list (**label** (small): detail) and each walkthrough as a numbered list under its title.
 - **One figure, one claim.** A second scenario on the same parts is a second walkthrough, not a second diagram; a different set of parts is a second diagram.
-- **Check it** in the browser: hover and tab across the parts (each lights its links and neighbours); click one (the panel shows its detail and connections, and a connection's name moves to that part); press Esc; play each walkthrough to its end and back with the buttons and the arrow keys (the dash runs the way the step says). Switch theme and accent: boxes, lines and labels follow. At a narrow width the drawing scrolls sideways inside its frame instead of widening the page, and the enlarge button covers no box. Press the enlarge button: the diagram fills the window over everything else on the page (the jump-to-section menu included), hover, click and the walkthroughs work in it, Tab stays inside it, and the button or Esc brings it back with the page scrolled where it was. Copy image and paste it somewhere; Save PNG and Save SVG and open both: the whole drawing, in the colours on screen, nothing faded, and the page itself unchanged afterwards (a selected part is still selected); the SVG opened in a browser sits centred and fitted in the window. Print preview shows the drawing with nothing faded, then the parts and steps as lists. No line runs through a box it doesn't connect to, and no label sits on a box or is cut off at the drawing's edge. Two links between a pair run side by side, their labels apart; a link to a group stops at its frame, and the frame lights with it. The console shows no "Diagram" warnings.
+- **Check it** in the browser: hover and tab across the parts (each lights its links and neighbours); click one (the panel shows its detail and connections, and a connection's name moves to that part); press Esc; play each walkthrough to its end and back with the buttons and the arrow keys (the dash runs the way the step says); open All steps: every hop of the route lit and numbered in order, a reply arrowed the way it goes, no number on top of a label, the panel listing the steps, and a number there jumping to its step. Switch theme and accent: boxes, lines and labels follow. At a narrow width the drawing scrolls sideways inside its frame instead of widening the page, and the enlarge button covers no box. Press the enlarge button: the diagram fills the window over everything else on the page (the jump-to-section menu included), hover, click and the walkthroughs work in it, Tab stays inside it, and the button or Esc brings it back with the page scrolled where it was. Copy image and paste it somewhere; Save PNG and Save SVG and open both: the whole drawing, in the colours on screen, nothing faded with nothing selected, and the page itself unchanged afterwards (a selected part is still selected); saved during a walkthrough, the image shows that step or the whole route, still, with the walkthrough's title above it; the SVG opened in a browser sits centred and fitted in the window. Print preview shows the drawing with nothing faded, then the parts and steps as lists. No line runs through a box it doesn't connect to, and no label sits on a box or is cut off at the drawing's edge. Two links between a pair run side by side, their labels apart; a link to a group stops at its frame, and the frame lights with it. The console shows no "Diagram" warnings.
