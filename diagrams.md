@@ -7,7 +7,8 @@ Read this before drawing a diagram in a doc: an architecture overview, a data fl
 - **Hover or tab to a part**: it, its links and the parts it talks to light up; the rest fades.
 - **Click a part** (or press Enter): a panel under the drawing says what the part does and lists what it connects to; clicking a name there moves to that part. Click it again, click empty space or press Esc to clear.
 - **Walk through** (optional): buttons above the drawing play a scenario one step at a time ("Cache miss", "A node fails"). Each step lights the hop it describes, with a moving dash showing which way it goes, and shows the step's text in the panel. Back, Next, the arrow keys and Esc work.
-- **Copy image, Save PNG, Save SVG**: buttons above the drawing hand the reader a copy to paste into a chat or a slide, or to save: the drawing as it looks in their theme and accent, with nothing highlighted and the caption as the SVG's title. The PNG is drawn at twice the size so it stays sharp.
+- **Enlarge**: a button in the drawing's top right corner (two arrows pointing out) opens the diagram over the whole window, the drawing as big as the window allows, up to three times its size. The walkthroughs and the panel come with it and keep working. The button again (arrows pointing in) or Esc brings it back, with the page where the reader left it.
+- **Copy image, Save PNG, Save SVG**: buttons above the drawing hand the reader a copy to paste into a chat or a slide, or to save: the drawing as it looks in their theme and accent, with nothing highlighted and the caption as the SVG's title. Both are twice the drawing's size; the PNG stays sharp at that size and the SVG at any size. Opened on its own in a browser, the SVG sits centred and fitted in the window on its own background colour, like a picture in an image viewer; placed in a page, a slide or a doc, it's an ordinary image.
 - **Print and PDF**: the drawing prints as it is, followed by the parts with their details and each walkthrough as a numbered list, so paper loses nothing.
 
 It follows the reader's theme and accent colour and loads nothing from the network. In a Claude artifact, Save PNG and Save SVG go through the `downloads` capability (declare it, see SKILL.md); without it those two buttons hide, and Copy image still works where the browser allows it.
@@ -110,8 +111,22 @@ Uses the page's `--bg`, `--surface`, `--fg`, `--muted`, `--line`, `--line-strong
 .dg-count{min-width:3.5em; text-align:center; font-variant-numeric:tabular-nums}
 .dg-tools{display:inline-flex; flex-wrap:wrap; gap:6px; margin-left:auto}
 .dg-svg.dg-still, .dg-svg.dg-still *{transition:none !important; animation:none !important}
-.dg-scroll{overflow-x:auto; padding:6px 0}
-.dg-svg{display:block; width:100%; height:auto; margin:0 auto}
+.dg-view{position:relative}
+.dg-scroll{overflow-x:auto; padding:10px 0 6px} /* the top keeps the drawing's boxes clear of the enlarge button */
+.dg-svg{display:block; width:100%; height:auto; margin:0 auto; max-width:calc(var(--dg-w) * 1.25); min-width:calc(var(--dg-w) * .75)} /* a little bigger on a wide page; narrow screens scroll sideways */
+/* the enlarge button in the drawing's top right corner, and the enlarged view: the whole stage over the page */
+.dg-zoom{position:absolute; top:6px; right:6px; z-index:1; display:grid; place-items:center; width:28px; height:28px; padding:0; border:1px solid var(--line); border-radius:8px; background:color-mix(in srgb, var(--surface) 85%, transparent); color:var(--muted); cursor:pointer}
+.dg-zoom:hover{color:var(--accent); border-color:var(--accent)}
+.dg-zoom:focus-visible{outline:2px solid var(--fg); outline-offset:2px}
+.dg-zoom svg{width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round}
+html.dg-big-open{overflow:hidden}
+.dg-stage.is-big{position:fixed; inset:0; z-index:1000; display:flex; flex-direction:column; border:0; border-radius:0}
+.dg-stage.is-big:focus{outline:none}
+.is-big .dg-view{flex:1; min-height:0}
+.is-big .dg-scroll{position:absolute; inset:0; display:flex; padding:20px; overflow:auto}
+.is-big .dg-svg{flex:none; width:100%; height:100%; margin:auto; max-width:calc(var(--dg-w) * 3); max-height:calc(var(--dg-h) * 3); min-height:calc(var(--dg-h) * .75)}
+.is-big .dg-zoom{top:12px; right:20px}
+.is-big .dg-panel{height:clamp(6em, 20vh, 10em); overflow:auto} /* a fixed height, so the drawing doesn't jump as the panel's text changes */
 .dg-box{fill:var(--bg); stroke:var(--line-strong); stroke-width:1.5; transition:fill .15s, stroke .15s}
 .dg-node{cursor:pointer; outline:none; transition:opacity .15s}
 .dg-node.external .dg-box{stroke-dasharray:6 4}
@@ -149,7 +164,7 @@ Uses the page's `--bg`, `--surface`, `--fg`, `--muted`, `--line`, `--line-strong
   .dg{display:flex; flex-direction:column}
   .dg-stage{order:-2}
   .dg > figcaption{order:-1; margin:4px 0 8px} /* the caption right under the drawing, then the lists */
-  .dg-bar, .dg-panel{display:none !important}
+  .dg-bar, .dg-panel, .dg-zoom{display:none !important}
   .dg-stage{--dg-halo:var(--bg); border:0; background:none; break-inside:avoid; -webkit-print-color-adjust:exact; print-color-adjust:exact}
   .dg-scroll{overflow:visible}
   .dg-svg{min-width:0 !important}
@@ -284,7 +299,9 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
     var tools = tag('span', 'dg-tools', bar); // export: the drawing as an image to paste or save
     var copyImg = button('', tools, 'Copy image'), savePng = button('', tools, 'Save PNG'), saveSvg = button('', tools, 'Save SVG');
 
-    var cap = fig.querySelector(':scope > figcaption'), scroller = tag('div', 'dg-scroll', stage);
+    var cap = fig.querySelector(':scope > figcaption'), view = tag('div', 'dg-view', stage);
+    var zoom = button('dg-zoom', view), zoomPath = svg('path', {}, svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' }, zoom));
+    var scroller = tag('div', 'dg-scroll', view);
     var root = svg('svg', { class: 'dg-svg', role: 'group', 'aria-label': cap ? cap.textContent.trim() : 'Diagram' }, scroller);
     var groupLayer = svg('g', {}, root), edgeLayer = svg('g', {}, root), nodeLayer = svg('g', {}, root), labelLayer = svg('g', {}, root);
 
@@ -360,8 +377,8 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
     root.setAttribute('viewBox', X0 + ' ' + Y0 + ' ' + W + ' ' + H);
     root.setAttribute('width', W);
     root.setAttribute('height', H);
-    root.style.maxWidth = Math.round(W * 1.25) + 'px';    // grows a little to fill a wide page, no further
-    root.style.minWidth = Math.round(W * 0.75) + 'px';    // and shrinks to 3/4 at most: narrow screens scroll sideways instead
+    root.style.setProperty('--dg-w', W + 'px'); // the CSS sizes the drawing from these: up to 1.25x on the page, up to 3x enlarged
+    root.style.setProperty('--dg-h', H + 'px');
 
     list.forEach(function (n) {
       n.g = svg('g', { class: 'dg-node' + (n.kind ? ' ' + n.kind : ''), tabindex: '0', role: 'button', 'aria-pressed': 'false',
@@ -487,10 +504,40 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
     });
     root.addEventListener('click', function (e) { if (!e.target.closest('.dg-node') && state.sel && !state.walk) select(null); });
     fig.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && (state.walk || state.sel)) { if (state.walk) stop(); else select(null); }
+      if (e.key === 'Escape' && big) enlarge(false);
+      else if (e.key === 'Escape' && (state.walk || state.sel)) { if (state.walk) stop(); else select(null); }
       else if (state.walk && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); go(e.key === 'ArrowRight' ? 1 : -1); }
     });
-    window.addEventListener('beforeprint', function () { stop(true); state.sel = null; state.hover = null; paint(); fill(); });
+    window.addEventListener('beforeprint', function () { if (big) enlarge(false); stop(true); state.sel = null; state.hover = null; paint(); fill(); });
+
+    // enlarge: the whole stage over the page, the drawing as big as the window allows (up to 3x); the button again or Esc brings it back
+    var GROW = 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7', SHRINK = 'M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7', big = false;
+    function enlarge(on) {
+      big = on;
+      stage.classList.toggle('is-big', on);
+      document.documentElement.classList.toggle('dg-big-open', on);
+      if (on) { // a dialog over the page; focusable, so a click on empty space keeps Esc and the arrow keys working
+        stage.setAttribute('role', 'dialog');
+        stage.setAttribute('aria-modal', 'true');
+        stage.setAttribute('aria-label', root.getAttribute('aria-label'));
+        stage.tabIndex = -1;
+        zoom.focus({ preventScroll: true }); // Safari doesn't focus a clicked button: without this, Esc wouldn't reach the diagram
+      } else {
+        if (document.activeElement === stage) zoom.focus({ preventScroll: true });
+        ['role', 'aria-modal', 'aria-label', 'tabindex'].forEach(function (a) { stage.removeAttribute(a); });
+      }
+      zoomPath.setAttribute('d', on ? SHRINK : GROW);
+      zoom.setAttribute('aria-label', on ? 'Back to normal size' : 'Enlarge diagram');
+      zoom.title = on ? 'Back to normal size (Esc)' : 'Enlarge diagram';
+    }
+    zoom.addEventListener('click', function () { enlarge(!big); });
+    stage.addEventListener('keydown', function (e) { // Tab cycles inside the enlarged view
+      if (!big || e.key !== 'Tab') return;
+      var f = Array.prototype.filter.call(stage.querySelectorAll('button, a[href], [tabindex="0"]'), function (el) { return el.getClientRects().length; });
+      var i = f.indexOf(document.activeElement);
+      if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
+    });
+    enlarge(false);
 
     // export: a standalone copy of the drawing, nothing lit, with the page's current colours written into it
     function snapshot() {
@@ -512,6 +559,11 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
       root.classList.remove('dg-still');
       ['class', 'style', 'role', 'aria-label'].forEach(function (a) { clone.removeAttribute(a); });
       clone.setAttribute('xmlns', NS);
+      clone.setAttribute('width', W * 2); // the PNG's size; being a vector, it stays sharp at any size
+      clone.setAttribute('height', H * 2);
+      var css = document.createElementNS(NS, 'style'); // opened on its own in a browser: centred and fitted to the window, on its own colour
+      css.textContent = 'svg:root{position:fixed; inset:0; margin:auto; max-width:100%; max-height:100%; background:' + bg + '}';
+      clone.insertBefore(css, clone.firstChild);
       var back = document.createElementNS(NS, 'rect');
       back.setAttribute('x', X0); back.setAttribute('y', Y0); back.setAttribute('width', W); back.setAttribute('height', H); back.setAttribute('fill', bg);
       clone.insertBefore(back, clone.firstChild);
@@ -574,4 +626,4 @@ Put it in a `<script data-doc>` near the end of `<body>`, after the nav and them
 - **A static diagram only when asked.** If the user wants a plain picture, hand-draw an inline `<svg>` in a `<figure>` with a `<figcaption>`, `role="img"` and an `aria-label`, themed with the same CSS variables. Never an image file or a screenshot, and never Mermaid or DOT source: nothing renders it offline.
 - **Markdown version.** Draw a small ASCII sketch of the same boxes and arrows in a fenced block, then the parts as a list (**label** (small): detail) and each walkthrough as a numbered list under its title.
 - **One figure, one claim.** A second scenario on the same parts is a second walkthrough, not a second diagram; a different set of parts is a second diagram.
-- **Check it** in the browser: hover and tab across the parts (each lights its links and neighbours); click one (the panel shows its detail and connections, and a connection's name moves to that part); press Esc; play each walkthrough to its end and back with the buttons and the arrow keys (the dash runs the way the step says). Switch theme and accent: boxes, lines and labels follow. At a narrow width the drawing scrolls sideways inside its frame instead of widening the page. Copy image and paste it somewhere; Save PNG and Save SVG and open both: the whole drawing, in the colours on screen, nothing faded, and the page itself unchanged afterwards (a selected part is still selected). Print preview shows the drawing with nothing faded, then the parts and steps as lists. No line runs through a box it doesn't connect to, and no label sits on a box or is cut off at the drawing's edge. Two links between a pair run side by side, their labels apart; a link to a group stops at its frame, and the frame lights with it. The console shows no "Diagram" warnings.
+- **Check it** in the browser: hover and tab across the parts (each lights its links and neighbours); click one (the panel shows its detail and connections, and a connection's name moves to that part); press Esc; play each walkthrough to its end and back with the buttons and the arrow keys (the dash runs the way the step says). Switch theme and accent: boxes, lines and labels follow. At a narrow width the drawing scrolls sideways inside its frame instead of widening the page, and the enlarge button covers no box. Press the enlarge button: the diagram fills the window over everything else on the page (the jump-to-section menu included), hover, click and the walkthroughs work in it, Tab stays inside it, and the button or Esc brings it back with the page scrolled where it was. Copy image and paste it somewhere; Save PNG and Save SVG and open both: the whole drawing, in the colours on screen, nothing faded, and the page itself unchanged afterwards (a selected part is still selected); the SVG opened in a browser sits centred and fitted in the window. Print preview shows the drawing with nothing faded, then the parts and steps as lists. No line runs through a box it doesn't connect to, and no label sits on a box or is cut off at the drawing's edge. Two links between a pair run side by side, their labels apart; a link to a group stops at its frame, and the frame lights with it. The console shows no "Diagram" warnings.
