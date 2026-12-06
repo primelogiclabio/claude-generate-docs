@@ -32,7 +32,7 @@ Don't start from the template. Start from the actual facts, numbers, trade-offs,
 
 Build the HTML whenever HTML, PDF or Claude artifact was chosen (the PDF is printed from it and the artifact is published from it; if only PDF was chosen, build the HTML in a scratch location and don't deliver it). One HTML file serves all three: don't fork a separate artifact version. Build one `<html>` file, inline `<style>` and `<script data-doc>` (always mark the doc's own scripts `data-doc`), nothing loaded from a CDN or network — it has to open and work offline, forever, with no dependency rot. Rough shape for explainers and comparisons, adapt section count/order to the topic (step-by-step guides use the outline under **Guides and fill-in fields** instead):
 
-1. **Header** — the pixel character (see **The character**) left of the title, then the title, one-line description, maybe a short stats row if there are a few headline numbers worth surfacing immediately.
+1. **Header** — title, one-line description, maybe a short stats row if there are a few headline numbers worth surfacing immediately.
 2. **Why this / the problem** — a short plain-language framing before diving into mechanics. If there's a real-world analogy that helps (e.g. "think of the broker as the front desk for a building with many tenant companies"), use it.
 3. **Core explainer section(s)** — the main content: what the thing is, how it works, comparisons. Prefer:
    - **Real `<table>` markup** for comparisons, not prose trying to do a table's job, with the row and column highlight from **Tables** below.
@@ -61,23 +61,6 @@ This skill changes from release to release, so **every doc records which version
 ```css
 .doc-stamp{margin:56px 0 0; padding-top:12px; border-top:1px solid var(--line); font-size:.78rem; color:var(--muted)}
 ```
-
-### The character
-
-**Every HTML doc has the pixel character in its header**, left of the title: a small still picture of the author, drawn from `buddy.svg` in this skill's folder. Read that file and paste its `<svg>` element as it is into the header, inside a `<span class="buddy" aria-hidden="true">` (it is decoration: the title already says what the page is). Don't redraw it, recolour it or write it from memory. It is one path, about 6 KB, with no ids or scripts, so it works offline, in the artifact and in the PDF. Leave it out only if the user asks for a doc without it, or for one that goes outside their own circle.
-
-```css
-.title-row{display:flex; align-items:center; gap:12px}
-.buddy{flex:none; width:48px; height:48px; line-height:0}
-.buddy svg{width:100%; height:100%; image-rendering:pixelated}
-@media (max-width:700px){ .buddy{width:36px; height:36px} }
-```
-
-```html
-<div class="title-row"><span class="buddy" aria-hidden="true"><!-- the contents of buddy.svg --></span><h1>Doc title</h1></div>
-```
-
-The Markdown version has no character.
 
 ### Light/dark theme
 
@@ -555,7 +538,7 @@ Keep all three parts: the scroll rule alone marks the next section after a click
 
 A guide is a doc the reader follows step by step: a how-to, a setup or install procedure, a runbook, a migration checklist. It uses this outline instead of the explainer one:
 
-1. **Header** — the pixel character (see **The character**) left of the title, then the title, one line on what the reader ends up with, and the remember/reset control if the guide has fields.
+1. **Header** — title, one line on what the reader ends up with, and the remember/reset control if the guide has fields.
 2. **Prerequisites** — what must already be installed, running or known, with versions.
 3. **Steps** — one `<h3>` per step, numbered in the heading ("3. Start Valkey"), each with what to do, the exact command, and what success looks like. Steps are destinations, so they get nested links in the nav.
 4. **Verify** — how to confirm the whole thing worked.
@@ -591,7 +574,6 @@ Before calling it done:
 - If the doc has fill-in fields: type a value and watch every use of it update; press Copy on a block with a value missing and with a malformed one (it should jump to the field, not copy); switch each choice field and check the right blocks show; reload with remembering on (values stay) and off (they're gone); press Reset. Then fill some values and check the share buttons: Copy values gives the `name=value` pairs under a `#` title line; Export values saves a values file; Download filled copy saves a file that opens with those values and only one set of Copy buttons per block; print preview (Save as PDF) shows the values, only the chosen variants and the values table, with no inputs, nav or buttons. Then Reset and import: the exported file fills every field and choice back in, pasting the Copy values list does the same, Undo import puts back what was there, a reload keeps the imported values (with remembering on), and pasting junk says nothing was imported. Then locking: leave a field with a good value and it locks (still in its box, bold in the accent colour, "· locked"); copying a block locks the values and the choice it uses; clicking a locked value's token goes to it without opening it; Edit unlocks it and lists the steps that use it, and leaving the field locks it again; importing over a locked value keeps it and says so; Reset unlocks everything; a reload and a filled copy keep the locks.
 - If the doc has commands with shell tabs: with nothing saved, the tabs start on PowerShell on Windows and bash elsewhere; pick each tab and check every group on the page follows, the page doesn't jump, and the pick survives a reload. Pick Command Prompt and find a group with no cmd version: it shows PowerShell with the note. In a guide, each variant has its own Copy button and tokens fill in. Read each Command Prompt version once more for real cmd syntax (`%NAME%`, `set`, `^`). Print preview shows only the picked shell, labeled; the generated PDF shows every shell under its label.
 - If the doc has a diagram, run the checks in [diagrams.md](diagrams.md): hover, click and keyboard on the parts, every walkthrough end to end, the image buttons, both themes, a narrow width and print preview.
-- The header's character sits left of the title at the same height as the title block, is the pasted contents of `buddy.svg` (not a redrawn one), and stays in light, dark and print.
 - The footer stamp names the version in this skill's `plugin.json` and today's date, and the `generator` meta tag matches it.
 - Check the browser console for errors.
 - Confirm there are no external network calls (no CDN `<script src>`, no remote fonts/images) — everything must be inline.
