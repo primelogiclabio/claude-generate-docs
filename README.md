@@ -18,9 +18,7 @@ Markdown. The files share one name:
   several parts get nested links to each part. In a long doc the parts
   fold away outside the section you're reading, and a chevron beside each
   section that has parts shows that it does and opens them without moving
-  the page. A small pixel character stands left of the title (the
-  skill's `buddy.svg`, drawn inside the page); ask for a doc without him if
-  it goes outside your own circle.
+  the page.
 
   Commands that differ by shell come as **PowerShell**, **Command Prompt**
   and **bash** tabs. Pick one and every command on the page switches, and
